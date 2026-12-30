@@ -455,3 +455,62 @@ async def test_config_flow_reports_a_failed_device_list(
         result["flow_id"], user_input
     )
     assert result["step_id"] == "device"
+
+
+async def test_unload_while_the_websocket_is_connecting(
+    hass: HomeAssistant, cloud: FakeOrbitCloud
+) -> None:
+    """A connection that opens after the unload is closed, not left running."""
+    cloud.websocket_ready.clear()
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=USERNAME,
+        data={CONF_USERNAME: USERNAME, CONF_PASSWORD: PASSWORD},
+        options={CONF_DEVICES: [SPRINKLER_ID]},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    for _ in range(3):
+        await asyncio.sleep(0)
+    assert cloud.sockets == []
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    cloud.websocket_ready.set()
+    for _ in range(5):
+        await asyncio.sleep(0)
+
+    assert [socket.closed for socket in cloud.sockets] == [True]
+    assert cloud.socket.sent == []
+
+
+async def test_a_malformed_message_keeps_the_connection(
+    hass: HomeAssistant, cloud: FakeOrbitCloud
+) -> None:
+    """Events after a message that can't be read still arrive."""
+    await setup_entry(hass)
+
+    for text in ("not json", "[]", "null"):
+        cloud.socket.push_text(text)
+    cloud.socket.push({"event": "rain_delay", "device_id": SPRINKLER_ID, "delay": 24})
+    await settle(hass)
+
+    assert len(cloud.sockets) == 1
+    assert not cloud.socket.closed
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "switch", DOMAIN, RAIN_DELAY_SWITCH
+    )
+    assert hass.states.get(entity_id).state == "on"
+
+
+async def test_unload_logs_no_warnings(
+    hass: HomeAssistant, cloud: FakeOrbitCloud, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Stopping on purpose, as at every shutdown, isn't a problem to report."""
+    entry = await setup_entry(hass)
+    caplog.clear()
+    # Ends the wait for a message while the websocket is already stopped
+    cloud.socket.push({"event": "ping"})
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await settle(hass)
+
+    assert [r.getMessage() for r in caplog.records if r.levelname == "WARNING"] == []
