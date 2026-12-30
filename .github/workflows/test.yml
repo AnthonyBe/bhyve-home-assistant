@@ -5,8 +5,12 @@ on:
     branches:
       - "main"
   pull_request:
-    branches:
-      - "main"
+  schedule:
+    - cron: "37 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -15,10 +19,10 @@ jobs:
 
     steps:
       - name: "Checkout the repository"
-        uses: "actions/checkout@v7.0.1"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: "Set up Python"
-        uses: "actions/setup-python@v7.1.0"
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
           cache: "pip"
@@ -26,5 +30,34 @@ jobs:
       - name: "Install requirements"
         run: python3 -m pip install -r requirements.txt
 
+      # The same command contributors run; see CONTRIBUTING.md
+      - name: "Run checks"
+        run: python3 scripts/check.py
+
+  test-latest:
+    # The job above pins one Home Assistant version. This one is the
+    # early warning for the newest, betas included.
+    name: "Test (newest Home Assistant, incl. beta)"
+    runs-on: "ubuntu-latest"
+
+    steps:
+      - name: "Checkout the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: "Install Python"
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      # pytest-homeassistant pins the matching Home Assistant. The second pass
+      # applies that release's own package constraints, as Core's CI does.
+      - name: "Install dependencies"
+        run: |
+          pip install --pre --upgrade pytest-homeassistant
+          pip install --pre pytest-homeassistant -c "$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).with_name("package_constraints.txt"))')"
+
+      - name: "Show the Home Assistant version"
+        run: python -c "import homeassistant.const as c; print('Home Assistant', c.__version__)"
+
       - name: "Run tests"
-        run: python3 -m pytest tests/ -v --tb=short
+        run: python -m pytest
