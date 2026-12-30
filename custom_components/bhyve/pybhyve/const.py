@@ -13,6 +13,9 @@ LANDSCAPE_DESCRIPTIONS_PATH = "/v1/landscape_descriptions"
 # Requests closer together than this share one answer. Keep it well under the
 # coordinator's 5 minutes, or a poll that comes slightly early is skipped.
 API_POLL_PERIOD = 240
+# Soil and sprinkler settings only change when someone edits them. Just under an
+# hour, so the twelfth poll fetches them even when it's slightly early.
+LANDSCAPE_POLL_PERIOD = 3540
 
 # Keys whose values say who or where the user is, or identify their hardware.
 # Device, zone and program ids stay, as they tie the data together.

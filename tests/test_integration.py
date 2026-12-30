@@ -599,3 +599,37 @@ async def test_every_poll_reaches_orbit(
         await coordinator.async_refresh()
 
     assert cloud.count("get", "/v1/devices") == before + 3
+
+
+async def test_landscapes_are_fetched_hourly(
+    hass: HomeAssistant, cloud: FakeOrbitCloud, freezer: FrozenDateTimeFactory
+) -> None:
+    """Settings that rarely change don't cost a request at every poll."""
+    path = f"/v1/landscape_descriptions/{SPRINKLER_ID}"
+    entry = await setup_entry(hass)
+    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    fetched = []
+
+    for _ in range(12):
+        before = cloud.count("get", path)
+        freezer.tick(EARLY_POLL)
+        await coordinator.async_refresh()
+        fetched.append(cloud.count("get", path) - before)
+
+    assert fetched == [0] * 11 + [1]
+
+
+async def test_soil_moisture_uses_the_current_settings(
+    hass: HomeAssistant, cloud: FakeOrbitCloud
+) -> None:
+    """The level sent is worked out from the settings as they are now."""
+    cloud.device(SPRINKLER_ID)["zones"][0]["smart_watering_enabled"] = True
+    cloud.landscapes[SPRINKLER_ID] = [dict(LANDSCAPE)]
+    await setup_entry(hass)
+
+    cloud.landscapes[SPRINKLER_ID][0].update(
+        replenishment_point=3.0, field_capacity_depth=5.0
+    )
+    await set_soil_moisture(hass, 100)
+
+    assert cloud.landscape_updates() == [5.0]
