@@ -9,7 +9,7 @@ from collections.abc import Callable
 from http import HTTPStatus
 from typing import Any
 
-from aiohttp import ClientResponseError, ClientSession
+from aiohttp import ClientError, ClientResponseError, ClientSession
 
 from .const import (
     API_HOST,
@@ -153,6 +153,10 @@ class BHyveClient:
         except TimeoutError as err:
             msg = f"Timeout requesting data from {url}"
             raise RequestError(msg) from err
+        except ClientError as err:
+            # No connection at all, such as no internet or no DNS
+            msg = f"Could not connect to {url}: {err}"
+            raise RequestError(msg) from err
 
     async def _refresh_devices(self, *, force_update: bool = False) -> None:
         now = time.time()
@@ -266,6 +270,10 @@ class BHyveClient:
                     raise RequestError(msg) from err
         except TimeoutError as err:
             msg = f"Timeout requesting data from {url}"
+            raise RequestError(msg) from err
+        except ClientError as err:
+            # No connection at all, such as no internet or no DNS
+            msg = f"Could not connect to {url}: {err}"
             raise RequestError(msg) from err
 
         # Orbit renamed the session field from orbit_api_key (#474); accept both.
