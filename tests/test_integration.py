@@ -47,6 +47,8 @@ if TYPE_CHECKING:
 FRONT_YARD_VALVE = f"{SPRINKLER_MAC}:{SPRINKLER_ID}:1:valve"
 RAIN_DELAY_SWITCH = f"{SPRINKLER_MAC}:{SPRINKLER_ID}:rain_delay"
 PROGRAM_SWITCH = f"bhyve:program:{PROGRAM_ID}"
+# Home Assistant can run a poll up to a second early
+EARLY_POLL = timedelta(minutes=5) - timedelta(milliseconds=400)
 LANDSCAPE = {
     "id": "landscape-1",
     "device_id": SPRINKLER_ID,
@@ -582,3 +584,18 @@ async def test_soil_moisture_log_hides_the_picture(
     assert "Landscape data" in own_log(caplog)
     assert LANDSCAPE["image_url"] not in own_log(caplog)
     assert cloud.landscape_updates() == [1.5]
+
+
+async def test_every_poll_reaches_orbit(
+    hass: HomeAssistant, cloud: FakeOrbitCloud, freezer: FrozenDateTimeFactory
+) -> None:
+    """A poll that comes just under 5 minutes after the last still fetches."""
+    entry = await setup_entry(hass)
+    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    before = cloud.count("get", "/v1/devices")
+
+    for _ in range(3):
+        freezer.tick(EARLY_POLL)
+        await coordinator.async_refresh()
+
+    assert cloud.count("get", "/v1/devices") == before + 3

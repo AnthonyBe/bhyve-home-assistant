@@ -10,7 +10,9 @@ DEVICE_HISTORY_PATH = "/v1/watering_events/{}"
 TIMER_PROGRAMS_PATH = "/v1/sprinkler_timer_programs"
 LANDSCAPE_DESCRIPTIONS_PATH = "/v1/landscape_descriptions"
 
-API_POLL_PERIOD = 300
+# Requests closer together than this share one answer. Keep it well under the
+# coordinator's 5 minutes, or a poll that comes slightly early is skipped.
+API_POLL_PERIOD = 240
 
 # Keys whose values say who or where the user is, or identify their hardware.
 # Device, zone and program ids stay, as they tie the data together.
