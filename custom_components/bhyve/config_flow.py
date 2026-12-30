@@ -69,10 +69,14 @@ class BHyveConfigFlow(ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_configured()
 
             self.data = user_input
-            self.devices = await self.client.devices  # type: ignore[union-attr]
-            self.programs = await self.client.timer_programs  # type: ignore[union-attr]
-
-            return await self.async_step_device()
+            try:
+                self.devices = await self.client.devices  # type: ignore[union-attr]
+                self.programs = await self.client.timer_programs  # type: ignore[union-attr]
+            except (BHyveError, TimeoutError) as err:
+                _LOGGER.warning("Could not fetch the account's devices: %s", err)
+                errors = {"base": "cannot_connect"}
+            else:
+                return await self.async_step_device()
 
         return self.async_show_form(
             step_id="user",

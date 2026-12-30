@@ -412,3 +412,46 @@ async def test_unload_closes_websocket_for_good(
 
     assert cloud.socket.closed
     assert len(cloud.sockets) == 1
+
+
+async def test_setup_retries_once_the_internet_is_back(
+    hass: HomeAssistant, cloud: FakeOrbitCloud, freezer: FrozenDateTimeFactory
+) -> None:
+    """Home Assistant starting without internet must not leave B-hyve failed."""
+    cloud.offline = True
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=USERNAME,
+        data={CONF_USERNAME: USERNAME, CONF_PASSWORD: PASSWORD},
+        options={CONF_DEVICES: [SPRINKLER_ID]},
+    )
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+
+    cloud.offline = False
+    await advance(hass, freezer, timedelta(minutes=2))
+    assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_config_flow_reports_a_failed_device_list(
+    hass: HomeAssistant, cloud: FakeOrbitCloud
+) -> None:
+    """A login that works, but no device list, can be tried again."""
+    cloud.failures = {"/v1/devices": 500}
+    user_input = {CONF_USERNAME: USERNAME, CONF_PASSWORD: PASSWORD}
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}, data=user_input
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    cloud.failures = {}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input
+    )
+    assert result["step_id"] == "device"

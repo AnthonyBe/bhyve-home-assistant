@@ -4,6 +4,7 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from aiohttp import ClientConnectionError
 
 from custom_components.bhyve.pybhyve.client import BHyveClient
 from custom_components.bhyve.pybhyve.errors import (
@@ -294,3 +295,13 @@ async def test_send_message_without_websocket_raises() -> None:
 
     with pytest.raises(WebsocketError):
         await client.send_message({"event": "rain_delay"})
+
+
+async def test_no_connection_is_a_request_error(client: BHyveClient) -> None:
+    """Callers only handle BHyveError, so aiohttp's own errors must not escape."""
+    client._session.request.side_effect = ClientConnectionError("no DNS")
+
+    with pytest.raises(RequestError, match="Could not connect"):
+        await client.login()
+    with pytest.raises(RequestError, match="Could not connect"):
+        await client.devices

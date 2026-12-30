@@ -17,7 +17,12 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Self
 from unittest.mock import MagicMock
 
-from aiohttp import ClientResponseError, WSMessage, WSMsgType
+from aiohttp import (
+    ClientConnectionError,
+    ClientResponseError,
+    WSMessage,
+    WSMsgType,
+)
 from yarl import URL
 
 if TYPE_CHECKING:
@@ -210,6 +215,8 @@ class FakeOrbitCloud:
     # Path prefixes that answer with an HTTP error, e.g. {"/v1/devices": 500}.
     failures: dict[str, int] = field(default_factory=dict)
     websocket_down: bool = False
+    # No internet or DNS: requests fail before reaching the cloud.
+    offline: bool = False
 
     logins: int = 0
     valid_tokens: set[str] = field(default_factory=set)
@@ -245,6 +252,9 @@ class FakeOrbitCloud:
         json: Any = None,
     ) -> FakeResponse:
         """Answer a REST request."""
+        if self.offline:
+            msg = "Timeout while contacting DNS servers"
+            raise ClientConnectionError(msg)
         method = method.lower()
         path = URL(url).path
         token = (headers or {}).get("Orbit-Session-Token") or None
