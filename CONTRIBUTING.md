@@ -59,7 +59,9 @@ This is a fork of [sebr/bhyve-home-assistant](https://github.com/sebr/bhyve-home
 
 ## Creating a release
 
-1. Set the version in `manifest.json`: `4.2.0`, or `4.2.0-beta1` for a beta. Rename `## Unreleased` in `CHANGELOG.md` to match, open a `release: X.Y.Z` pull request and merge it.
+1. Set the version in `manifest.json`: `4.2.0`, or `4.2.0-beta1` for a beta. Rename `## Unreleased` (or the current beta's heading) in `CHANGELOG.md` to match, open a `release: X.Y.Z` pull request and merge it.
 2. Run the **Release** workflow on `main` from the Actions tab.
 
 Publish a beta first when a change needs a real timer to prove it: signing in, the connection, device state or commands.
+
+Use one changelog section for the whole version. While a beta is out, add new entries to that section, and rename its heading for the next beta and then for the normal release. After a normal release, start a new `## Unreleased` section at the top with the next change.
