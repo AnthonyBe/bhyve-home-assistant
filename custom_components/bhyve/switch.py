@@ -3,23 +3,20 @@
 from __future__ import annotations
 
 import logging
-import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-import voluptuous as vol
 from homeassistant.components.switch import (
     SwitchEntity,
     SwitchEntityDescription,
 )
 from homeassistant.components.switch.const import DOMAIN as SWITCH_DOMAIN
-from homeassistant.const import ATTR_ENTITY_ID, EntityCategory
-from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import config_validation as cv
+from homeassistant.const import EntityCategory
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from . import BHyveCoordinatorEntity, async_run_each, bhyve_command
+from . import BHyveCoordinatorEntity, bhyve_command
 from .const import (
     DEVICE_SPRINKLER,
     DOMAIN,
@@ -30,7 +27,7 @@ from .util import orbit_time_to_local_time, orbit_timestamp_now, rain_delay_acti
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
-    from homeassistant.core import HomeAssistant, ServiceCall
+    from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
     from .coordinator import BHyveDataUpdateCoordinator
@@ -59,49 +56,6 @@ PROGRAM_UPDATE_KEYS = {
 }
 
 PROGRAM_UNIQUE_ID_PREFIX = "bhyve:program:"
-
-# Service constants
-SERVICE_UPDATE_PROGRAM = "update_program"
-ATTR_START_TIMES = "start_times"
-ATTR_FREQUENCY = "frequency"
-ATTR_BUDGET = "budget"
-
-BUDGET_MIN = 0
-BUDGET_MAX = 200
-
-_TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-
-
-def _validate_time_string(value: Any) -> str:
-    """Validate an HH:MM time string."""
-    if not isinstance(value, str) or not _TIME_RE.match(value):
-        msg = f"Invalid time '{value}', expected HH:MM"
-        raise vol.Invalid(msg)
-    return value
-
-
-FREQUENCY_SCHEMA = vol.Schema(
-    {
-        vol.Required("type"): cv.string,
-        vol.Optional("days"): [vol.All(int, vol.Range(min=0, max=6))],
-        vol.Optional("interval"): vol.All(int, vol.Range(min=0)),
-        vol.Optional("interval_hours"): vol.All(int, vol.Range(min=0)),
-    },
-    extra=vol.ALLOW_EXTRA,
-)
-
-UPDATE_PROGRAM_SCHEMA = vol.Schema(
-    {
-        vol.Required(ATTR_ENTITY_ID): cv.comp_entity_ids,
-        vol.Optional(ATTR_START_TIMES): vol.All(
-            cv.ensure_list, [_validate_time_string]
-        ),
-        vol.Optional(ATTR_FREQUENCY): FREQUENCY_SCHEMA,
-        vol.Optional(ATTR_BUDGET): vol.All(
-            vol.Coerce(int), vol.Range(min=BUDGET_MIN, max=BUDGET_MAX)
-        ),
-    }
-)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -199,36 +153,6 @@ async def async_setup_entry(
     async_add_entities(switches)
 
     _remove_deleted_program_switches(hass, entry, coordinator)
-
-    async def async_update_program_service(call: ServiceCall) -> None:
-        """Handle the update_program service call."""
-        entity_ids = call.data.get(ATTR_ENTITY_ID) or []
-        params = {k: v for k, v in call.data.items() if k != ATTR_ENTITY_ID}
-
-        component = hass.data.get(SWITCH_DOMAIN)
-        if component is None:
-            _LOGGER.warning("Switch component not available, cannot update program")
-            return
-
-        entities = []
-        for entity_id in entity_ids:
-            entity = component.get_entity(entity_id)
-            if not isinstance(entity, BHyveProgramSwitch):
-                msg = f"Entity {entity_id} is not a BHyve program switch"
-                raise ServiceValidationError(msg)
-            entities.append(entity)
-
-        await async_run_each(
-            entity.async_update_program_config(**params) for entity in entities
-        )
-
-    if not hass.services.has_service(DOMAIN, SERVICE_UPDATE_PROGRAM):
-        hass.services.async_register(
-            DOMAIN,
-            SERVICE_UPDATE_PROGRAM,
-            async_update_program_service,
-            schema=UPDATE_PROGRAM_SCHEMA,
-        )
 
     # Listen for new programs created via WebSocket
     async def async_handle_program_created(event: Any) -> None:
@@ -435,8 +359,13 @@ class BHyveProgramSwitch(BHyveCoordinatorEntity, SwitchEntity):
     async def start_program(self) -> None:
         """Begins running a program."""
         program_payload = self.program_data.get("program")
-        if program_payload:
-            await self._send_program_message(program_payload)
+        if not program_payload:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="program_missing",
+                translation_placeholders={"device": self._device_name},
+            )
+        await self._send_program_message(program_payload)
 
     async def _send_program_message(self, station_payload: Any) -> None:
         payload = {

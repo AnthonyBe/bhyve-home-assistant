@@ -7,24 +7,20 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-import voluptuous as vol
-from homeassistant.components.switch.const import DOMAIN as SWITCH_DOMAIN
 from homeassistant.components.valve import (
     ValveDeviceClass,
     ValveEntity,
     ValveEntityDescription,
     ValveEntityFeature,
 )
-from homeassistant.components.valve.const import DOMAIN as VALVE_DOMAIN
-from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import CALLBACK_TYPE, callback
-from homeassistant.helpers import config_validation as cv
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt
 
 from custom_components.bhyve.pybhyve.typings import BHyveZoneLandscape
 
-from . import BHyveCoordinatorEntity, async_run_each, bhyve_command
+from . import BHyveCoordinatorEntity, bhyve_command
 from .const import DEVICE_SPRINKLER, DOMAIN, EVENT_CHANGE_MODE
 from .pybhyve.errors import BHyveError
 from .pybhyve.redact import redact
@@ -62,11 +58,6 @@ ATTR_CURRENT_RUNTIME = "current_runtime"
 ATTR_NEXT_START_TIME = "next_start_time"
 ATTR_NEXT_START_PROGRAMS = "next_start_programs"
 
-# Service Attributes
-ATTR_MINUTES = "minutes"
-ATTR_HOURS = "hours"
-ATTR_PERCENTAGE = "percentage"
-
 # Rain Delay Attributes
 ATTR_CAUSE = "cause"
 ATTR_DELAY = "delay"
@@ -74,73 +65,6 @@ ATTR_WEATHER_TYPE = "weather_type"
 ATTR_STARTED_AT = "started_at"
 
 ATTR_PROGRAM = "program_{}"
-
-SERVICE_BASE_SCHEMA = vol.Schema(
-    {
-        vol.Required(ATTR_ENTITY_ID): cv.comp_entity_ids,
-    }
-)
-
-ENABLE_RAIN_DELAY_SCHEMA = SERVICE_BASE_SCHEMA.extend(
-    {
-        vol.Required(ATTR_HOURS): cv.positive_int,
-    }
-)
-
-START_WATERING_SCHEMA = SERVICE_BASE_SCHEMA.extend(
-    {
-        vol.Required(ATTR_MINUTES): cv.positive_int,
-    }
-)
-
-SET_PRESET_RUNTIME_SCHEMA = SERVICE_BASE_SCHEMA.extend(
-    {
-        vol.Required(ATTR_MINUTES): cv.positive_int,
-    }
-)
-
-SET_SMART_WATERING_SOIL_MOISTURE_SCHEMA = SERVICE_BASE_SCHEMA.extend(
-    {
-        vol.Required(ATTR_PERCENTAGE): cv.positive_int,
-    }
-)
-
-SERVICE_ENABLE_RAIN_DELAY = "enable_rain_delay"
-SERVICE_DISABLE_RAIN_DELAY = "disable_rain_delay"
-SERVICE_START_WATERING = "start_watering"
-SERVICE_STOP_WATERING = "stop_watering"
-SERVICE_SET_MANUAL_PRESET_RUNTIME = "set_manual_preset_runtime"
-SERVICE_SET_SMART_WATERING_SOIL_MOISTURE = "set_smart_watering_soil_moisture"
-SERVICE_START_PROGRAM = "start_program"
-
-
-SERVICE_TO_METHOD = {
-    SERVICE_ENABLE_RAIN_DELAY: {
-        "method": "enable_rain_delay",
-        "schema": ENABLE_RAIN_DELAY_SCHEMA,
-    },
-    SERVICE_DISABLE_RAIN_DELAY: {
-        "method": "disable_rain_delay",
-        "schema": SERVICE_BASE_SCHEMA,
-    },
-    SERVICE_START_WATERING: {
-        "method": "start_watering",
-        "schema": START_WATERING_SCHEMA,
-    },
-    SERVICE_STOP_WATERING: {"method": "stop_watering", "schema": SERVICE_BASE_SCHEMA},
-    SERVICE_SET_MANUAL_PRESET_RUNTIME: {
-        "method": "set_manual_preset_runtime",
-        "schema": SET_PRESET_RUNTIME_SCHEMA,
-    },
-    SERVICE_SET_SMART_WATERING_SOIL_MOISTURE: {
-        "method": "set_smart_watering_soil_moisture",
-        "schema": SET_SMART_WATERING_SOIL_MOISTURE_SCHEMA,
-    },
-    SERVICE_START_PROGRAM: {
-        "method": "start_program",
-        "schema": SERVICE_BASE_SCHEMA,
-    },
-}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -203,53 +127,6 @@ async def async_setup_entry(
                 )
 
     async_add_entities(valves)
-
-    async def async_service_handler(service: Any) -> None:
-        """Map services to method of BHyve devices."""
-        _LOGGER.info("%s service called", service.service)
-        method = SERVICE_TO_METHOD.get(service.service)
-        if not method:
-            _LOGGER.warning("Unknown service method %s", service.service)
-            return
-
-        params = {
-            key: value for key, value in service.data.items() if key != ATTR_ENTITY_ID
-        }
-        entity_ids = service.data.get(ATTR_ENTITY_ID) or []
-        method_name = method["method"]
-        _LOGGER.debug("Service handler: %s %s", method_name, params)
-
-        valve_component = hass.data.get(VALVE_DOMAIN)
-        switch_component = hass.data.get(SWITCH_DOMAIN)
-
-        entities = []
-        for entity_id in entity_ids:
-            entity = None
-            if valve_component is not None:
-                entity = valve_component.get_entity(entity_id)
-            if entity is None and switch_component is not None:
-                entity = switch_component.get_entity(entity_id)
-            if entity is None:
-                _LOGGER.error("Entity not found: %s", entity_id)
-                continue
-            if not hasattr(entity, method_name):
-                _LOGGER.error(
-                    "Service %s is not supported by entity %s",
-                    method_name,
-                    entity_id,
-                )
-                continue
-            entities.append(entity)
-
-        await async_run_each(
-            getattr(entity, method_name)(**params) for entity in entities
-        )
-
-    for service, details in SERVICE_TO_METHOD.items():
-        schema = details["schema"]
-        hass.services.async_register(
-            DOMAIN, service, async_service_handler, schema=schema
-        )
 
 
 class BHyveZoneValve(BHyveCoordinatorEntity, ValveEntity):
@@ -496,51 +373,39 @@ class BHyveZoneValve(BHyveCoordinatorEntity, ValveEntity):
     @bhyve_command
     async def set_smart_watering_soil_moisture(self, percentage: float) -> None:
         """Set the soil moisture percentage for the zone."""
-        if self._smart_watering_enabled:
-            # The level is worked out from these settings, so they must be current
-            landscape = await self.coordinator.client.get_landscape(
-                self._device_id, self._zone_id, force_update=True
+        if not self._smart_watering_enabled:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="smart_watering_off",
+                translation_placeholders={"zone": self._zone_name},
             )
 
-            if landscape is not None:
-                _LOGGER.debug("Landscape data %s", redact(landscape))
-
-                # Define the minimum landscape update json payload
-                landscape_update = BHyveZoneLandscape(
-                    {
-                        "current_water_level": 0,
-                        "device_id": "",
-                        "id": "",
-                        "station": 0,
-                    }
-                )
-
-                # B-hyve computed value for 0% moisture
-                landscape_moisture_level_0 = landscape["replenishment_point"]
-
-                # B-hyve computed value for 100% moisture
-                landscape_moisture_level_100 = landscape["field_capacity_depth"]
-
-                # Set property to computed user desired soil moisture level
-                landscape_update["current_water_level"] = landscape_moisture_level_0 + (
-                    (
-                        percentage
-                        * (landscape_moisture_level_100 - landscape_moisture_level_0)
-                    )
-                    / 100.0
-                )
-                # Set remaining properties
-                landscape_update["device_id"] = self._device_id
-                landscape_update["id"] = landscape["id"]
-                landscape_update["station"] = self._zone_id
-
-                _LOGGER.debug("Landscape update %s", landscape_update)
-                await self.coordinator.client.update_landscape(landscape_update)
-        else:
-            _LOGGER.info(
-                "Zone %s isn't smart watering enabled, cannot set soil moisture.",
-                self._zone_name,
+        # The level is worked out from these settings, so they must be current
+        landscape = await self.coordinator.client.get_landscape(
+            self._device_id, self._zone_id, force_update=True
+        )
+        if landscape is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="no_landscape",
+                translation_placeholders={"zone": self._zone_name},
             )
+        _LOGGER.debug("Landscape data %s", redact(landscape))
+
+        # B-hyve's own levels for 0% and 100% moisture
+        empty = landscape["replenishment_point"]
+        full = landscape["field_capacity_depth"]
+
+        landscape_update = BHyveZoneLandscape(
+            {
+                "current_water_level": empty + percentage * (full - empty) / 100.0,
+                "device_id": self._device_id,
+                "id": landscape["id"],
+                "station": self._zone_id,
+            }
+        )
+        _LOGGER.debug("Landscape update %s", landscape_update)
+        await self.coordinator.client.update_landscape(landscape_update)
 
     @bhyve_command
     async def start_watering(self, minutes: float) -> None:

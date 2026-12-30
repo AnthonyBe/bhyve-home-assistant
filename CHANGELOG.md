@@ -4,6 +4,11 @@ This version is a fork of [sebr/bhyve-home-assistant](https://github.com/sebr/bh
 
 ## Unreleased
 
+- B-hyve's actions now fail with a clear error when they can't do what was asked: an entity that isn't found or doesn't support the action, a zone without smart watering or landscape settings, or a program B-hyve no longer returns. Except for `update_program`, these were only logged or ignored. An automation stops at such an error unless the step has `continue_on_error: true`, so check any that relied on it
+- `update_program` still fails if one of its entities is wrong, but now updates the other programs first
+- `start_watering` and `set_manual_preset_runtime` now refuse more than 1440 minutes, and `set_smart_watering_soil_moisture` more than 100%. Larger numbers were sent to B-hyve. They always stop an automation, whatever `continue_on_error` says
+- B-hyve's actions now refuse users who aren't allowed to control the entity
+- B-hyve's actions have proper fields in the automation editor, and automations that use them no longer report an unknown action when Home Assistant starts while B-hyve can't be reached
 - Home Assistant 2026.11 or newer is now required. The minimum was listed as 2025.1, which the integration no longer worked on
 - The diagnostics download no longer shows your postcode, account ID, device MAC addresses, notes, or the codes that link your devices to their hub and weather station. The names and IDs of your devices, zones and programs still show, because they are needed to find a fault. If you posted diagnostics from an older version, you may want to edit it
 - Debug logs hide the same details, and opening the options no longer logs your devices with their address. The integration's own warning about a failed login no longer includes your email address, but Home Assistant's still does, because the account is named after it
