@@ -498,8 +498,9 @@ class BHyveZoneValve(BHyveCoordinatorEntity, ValveEntity):
     async def set_smart_watering_soil_moisture(self, percentage: float) -> None:
         """Set the soil moisture percentage for the zone."""
         if self._smart_watering_enabled:
+            # The level is worked out from these settings, so they must be current
             landscape = await self.coordinator.client.get_landscape(
-                self._device_id, self._zone_id
+                self._device_id, self._zone_id, force_update=True
             )
 
             if landscape is not None:

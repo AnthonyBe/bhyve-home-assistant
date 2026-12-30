@@ -17,6 +17,7 @@ from .const import (
     DEVICE_HISTORY_PATH,
     DEVICES_PATH,
     LANDSCAPE_DESCRIPTIONS_PATH,
+    LANDSCAPE_POLL_PERIOD,
     LOGIN_PATH,
     TIMER_PROGRAMS_PATH,
     WEB_HOST,
@@ -221,7 +222,10 @@ class BHyveClient:
             now = time.time()
             if force_update:
                 _LOGGER.debug("Forcing landscape refresh %s", device_id)
-            elif now - self._last_poll_landscapes.get(device_id, 0) < API_POLL_PERIOD:
+            elif (
+                now - self._last_poll_landscapes.get(device_id, 0)
+                < LANDSCAPE_POLL_PERIOD
+            ):
                 return
 
             device_landscapes = await self._request(
