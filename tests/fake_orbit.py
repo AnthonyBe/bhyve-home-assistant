@@ -155,7 +155,11 @@ class FakeOrbitSocket:
 
     def push(self, payload: dict[str, Any]) -> None:
         """Send an event to the integration."""
-        self._incoming.put_nowait(WSMessage(WSMsgType.TEXT, json.dumps(payload), None))
+        self.push_text(json.dumps(payload))
+
+    def push_text(self, text: str) -> None:
+        """Send raw text to the integration."""
+        self._incoming.put_nowait(WSMessage(WSMsgType.TEXT, text, None))
 
     def drop(self) -> None:
         """Simulate the server dropping the connection."""
@@ -186,6 +190,7 @@ class _SocketContext:
         self._socket: FakeOrbitSocket | None = None
 
     async def __aenter__(self) -> FakeOrbitSocket:
+        await self._cloud.websocket_ready.wait()
         if self._cloud.websocket_down:
             raise ClientResponseError(request_info=MagicMock(), history=(), status=503)
         self._socket = FakeOrbitSocket()
@@ -215,6 +220,8 @@ class FakeOrbitCloud:
     # Path prefixes that answer with an HTTP error, e.g. {"/v1/devices": 500}.
     failures: dict[str, int] = field(default_factory=dict)
     websocket_down: bool = False
+    # Clear this to hold the websocket at "connecting".
+    websocket_ready: asyncio.Event = field(default_factory=asyncio.Event)
     # No internet or DNS: requests fail before reaching the cloud.
     offline: bool = False
 
@@ -222,6 +229,10 @@ class FakeOrbitCloud:
     valid_tokens: set[str] = field(default_factory=set)
     requests: list[RecordedRequest] = field(default_factory=list)
     sockets: list[FakeOrbitSocket] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        """Let the websocket connect unless a test holds it."""
+        self.websocket_ready.set()
 
     @property
     def socket(self) -> FakeOrbitSocket:

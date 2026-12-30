@@ -7,6 +7,9 @@ This version is a fork of [sebr/bhyve-home-assistant](https://github.com/sebr/bh
 - If there is no internet or DNS when Home Assistant starts, the integration tries again by itself. It used to fail until you reloaded it
 - Changing a program or smart watering while offline shows an error that says why, instead of "unknown error"
 - Adding an account shows "cannot connect" when Orbit accepts the login but doesn't return the devices, so you can try again
+- Unloading or reloading the integration while it connects no longer leaves a second connection running in the background
+- A message from Orbit that can't be read is skipped, instead of dropping the connection
+- Shutting down Home Assistant no longer logs a "Websocket is stopped" warning
 - Stop the three `DeviceInfo` warnings at startup on Home Assistant 2026.12, where reading device info like a dictionary is deprecated (it stops working in 2027.12)
 
 ## 4.1.4-beta1

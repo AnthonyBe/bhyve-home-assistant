@@ -137,6 +137,12 @@ class OrbitWebsocket:
                     headers={"User-Agent": _USER_AGENT},
                     heartbeat=WS_HEARTBEAT,
                 ) as self._ws:
+                    if self._closing:
+                        # stop() ran while this was connecting, when there was
+                        # nothing for it to close. Leaving the block closes it.
+                        _LOGGER.debug("Websocket stopped while connecting")
+                        return
+
                     _LOGGER.info("Authenticating websocket")
                     await self._ws.send_str(
                         json.dumps(
@@ -157,7 +163,7 @@ class OrbitWebsocket:
 
                     while True:
                         if self.state == STATE_STOPPED:
-                            _LOGGER.warning("Websocket is stopped, exiting loop")
+                            _LOGGER.debug("Websocket is stopped, exiting loop")
                             break
 
                         msg = await self._ws.receive()
@@ -168,7 +174,9 @@ class OrbitWebsocket:
                             # Only traffic postpones the keepalive. Re-arming it on
                             # a close or error left a timer behind after stop().
                             self._reset_heartbeat()
-                            data = json.loads(msg.data)
+                            data = self._parse(msg.data)
+                            if data is None:
+                                continue
                             log_data = data
                             if (
                                 isinstance(data.get("program"), dict)
@@ -243,6 +251,19 @@ class OrbitWebsocket:
             else:
                 _LOGGER.info("Reconnecting websocket; state: %s", self.state)
                 self.retry()
+
+    @staticmethod
+    def _parse(text: str) -> dict[str, Any] | None:
+        """Return a message's data, or None for one that isn't a JSON object."""
+        try:
+            data = json.loads(text)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            # Skip it: raising would drop a connection that still works
+            _LOGGER.debug("Ignoring a websocket message that isn't a JSON object")
+            return None
+        return data
 
     async def stop(self) -> None:
         """Close websocket connection."""
