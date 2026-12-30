@@ -47,7 +47,7 @@ Keep passwords, tokens, addresses, emails and MAC addresses out of issues, logs 
 
 ## Moving to a newer Home Assistant
 
-`requirements.txt` names the version three times: in the package limits at the top, `homeassistant` and `pytest-homeassistant`. Change all three together.
+`requirements.txt` names the version three times: in the package limits at the top, `homeassistant` and `pytest-homeassistant`. Change all three together, along with the minimum version in `hacs.json`, as that is the oldest version we test. Agree the new minimum first.
 
 ## Keeping in step with upstream
 
