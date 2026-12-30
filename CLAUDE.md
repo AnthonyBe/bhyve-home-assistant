@@ -27,12 +27,24 @@ Scripts use `./.venv` when it exists, otherwise whatever is on `PATH`. Everythin
 - `./scripts/test` - Run all tests with verbose output
 - `pytest tests/` - Run tests directly
 - `pytest tests/test_valve.py` - Run specific test file
-- Testing setup uses `pytest-homeassistant-custom-component`
+- Testing setup uses `pytest-homeassistant`; `tests/fake_orbit.py` is a fake Orbit cloud for end-to-end tests
+- `python scripts/check.py` - Run every local check, with a summary to paste into the pull request
 
 ### Code Quality
 - `ruff format .` - Format Python code
 - `ruff check . --fix` - Lint and auto-fix issues
 - Code formatting follows Black style with pylint integration
+
+## Rules for AI Agents
+
+Follow `CONTRIBUTING.md` for every change. In addition:
+
+- Never push to `main`, merge a pull request or publish a release. The maintainer does those
+- Paste the real output of `scripts/check.py`. Never write or edit results by hand, and say plainly what was not tested
+- Tick a checklist item only if you did it in this change
+- Before asking for a merge, have a new sub-agent review the full diff. Give it the diff and `CONTRIBUTING.md`, not your own reasoning
+- Comment `@coderabbitai review` when you open a pull request and after each round of fixes
+- Check the current Home Assistant developer docs before using a Home Assistant API. Don't rely on memory
 
 ## Architecture
 

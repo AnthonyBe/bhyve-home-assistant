@@ -20,6 +20,7 @@ exclude = ["debug/*"]
 [lint.per-file-ignores]
 "scripts/*" = [
     "INP001",  # standalone scripts, not a package
+    "S603",    # they run fixed commands
     "T201",    # scripts print their output
 ]
 "tests/*" = [

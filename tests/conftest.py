@@ -1,11 +1,31 @@
 """Common fixtures for BHyve tests."""
 
+import logging
+import re
+from collections.abc import Generator
+
 import pytest
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 
 from custom_components.bhyve import DOMAIN
 from custom_components.bhyve.pybhyve.typings import BHyveDevice
+
+# How Home Assistant's logs blame an integration for deprecated or blocking use
+HA_REPORT = re.compile(r"(Detected |The deprecated ).*bhyve", re.DOTALL)
+
+
+@pytest.fixture(autouse=True)
+def fail_on_ha_report(caplog: pytest.LogCaptureFixture) -> Generator[None]:
+    """Fail a test when Home Assistant reports a problem with the integration."""
+    yield
+    reports = [
+        record.getMessage()
+        for phase in ("setup", "call", "teardown")
+        for record in caplog.get_records(phase)
+        if record.levelno >= logging.WARNING and HA_REPORT.search(record.getMessage())
+    ]
+    assert reports == []
 
 
 @pytest.fixture
