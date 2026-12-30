@@ -11,6 +11,7 @@ reaching entities, and service calls failing with a readable error.
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import patch
@@ -46,6 +47,14 @@ if TYPE_CHECKING:
 FRONT_YARD_VALVE = f"{SPRINKLER_MAC}:{SPRINKLER_ID}:1:valve"
 RAIN_DELAY_SWITCH = f"{SPRINKLER_MAC}:{SPRINKLER_ID}:rain_delay"
 PROGRAM_SWITCH = f"bhyve:program:{PROGRAM_ID}"
+LANDSCAPE = {
+    "id": "landscape-1",
+    "device_id": SPRINKLER_ID,
+    "station": 1,
+    "replenishment_point": 1.0,
+    "field_capacity_depth": 2.0,
+    "image_url": "https://example.com/private-garden.jpg",
+}
 
 
 @pytest.fixture
@@ -93,6 +102,19 @@ async def advance(
     freezer.tick(delta)
     async_fire_time_changed(hass)
     await settle(hass)
+
+
+async def set_soil_moisture(hass: HomeAssistant, percentage: int) -> None:
+    """Set the front yard's soil moisture with the integration's action."""
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "valve", DOMAIN, FRONT_YARD_VALVE
+    )
+    await hass.services.async_call(
+        DOMAIN,
+        "set_smart_watering_soil_moisture",
+        {"entity_id": entity_id, "percentage": percentage},
+        blocking=True,
+    )
 
 
 async def setup_entry(hass: HomeAssistant) -> MockConfigEntry:
@@ -514,3 +536,49 @@ async def test_unload_logs_no_warnings(
     await settle(hass)
 
     assert [r.getMessage() for r in caplog.records if r.levelname == "WARNING"] == []
+
+
+def own_log(caplog: pytest.LogCaptureFixture) -> str:
+    """Return what the integration logged, without Home Assistant's own messages."""
+    return "\n".join(
+        record.getMessage()
+        for record in caplog.records
+        if record.name.startswith("custom_components.bhyve")
+    )
+
+
+async def test_logs_hide_the_account_and_address(
+    hass: HomeAssistant, cloud: FakeOrbitCloud, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Neither the options nor a failed login log who or where the user is."""
+    cloud.device(SPRINKLER_ID)["address"] = {"line_1": "1 Private Street"}
+    entry = await setup_entry(hass)
+
+    with caplog.at_level(logging.DEBUG, "custom_components.bhyve"):
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "init"
+
+        cloud.password = "changed"
+        await hass.config_entries.async_reload(entry.entry_id)
+        await settle(hass)
+
+    assert "Orbit rejected the login" in own_log(caplog)
+    assert "Private Street" not in own_log(caplog)
+    assert USERNAME not in own_log(caplog)
+
+
+async def test_soil_moisture_log_hides_the_picture(
+    hass: HomeAssistant, cloud: FakeOrbitCloud, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A landscape's picture can be a photo of the user's garden."""
+    cloud.device(SPRINKLER_ID)["zones"][0]["smart_watering_enabled"] = True
+    cloud.landscapes[SPRINKLER_ID] = [dict(LANDSCAPE)]
+    await setup_entry(hass)
+
+    with caplog.at_level(logging.DEBUG, "custom_components.bhyve"):
+        await set_soil_moisture(hass, 50)
+
+    assert "Landscape data" in own_log(caplog)
+    assert LANDSCAPE["image_url"] not in own_log(caplog)
+    assert cloud.landscape_updates() == [1.5]

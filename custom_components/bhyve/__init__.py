@@ -68,7 +68,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         await client.login()
     except AuthenticationError as err:
-        _LOGGER.warning("Authentication failed for %s", entry.data[CONF_USERNAME])
+        _LOGGER.warning("Orbit rejected the login: %s", err)
         raise ConfigEntryAuthFailed(err) from err
     except (BHyveError, TimeoutError) as err:
         raise ConfigEntryNotReady(err) from err

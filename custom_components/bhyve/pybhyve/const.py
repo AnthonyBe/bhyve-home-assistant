@@ -11,3 +11,28 @@ TIMER_PROGRAMS_PATH = "/v1/sprinkler_timer_programs"
 LANDSCAPE_DESCRIPTIONS_PATH = "/v1/landscape_descriptions"
 
 API_POLL_PERIOD = 300
+
+# Keys whose values say who or where the user is, or identify their hardware.
+# Device, zone and program ids stay, as they tie the data together.
+TO_REDACT = {
+    "address",
+    "device_gateway_topic",
+    "email",
+    "et_id",
+    "full_location",
+    "image_url",
+    "location",
+    "location_name",
+    "mac_address",
+    "mesh_id",
+    "notes",
+    "orbit_api_key",
+    "orbit_session_token",
+    "password",
+    "reference",
+    "smart_watering_device_group_id",
+    "user_id",
+    "weather_forecast_location_id",
+    "weather_station_id",
+    "zip_code",
+}
