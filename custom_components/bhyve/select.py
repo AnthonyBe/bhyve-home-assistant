@@ -9,14 +9,13 @@ from homeassistant.components.select import SelectEntity, SelectEntityDescriptio
 from homeassistant.const import EntityCategory
 
 from . import BHyveCoordinatorEntity, bhyve_command
-from .const import DEVICE_SPRINKLER, DOMAIN
+from .const import DEVICE_SPRINKLER
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-    from .coordinator import BHyveDataUpdateCoordinator
+    from .coordinator import BHyveConfigEntry, BHyveDataUpdateCoordinator
     from .pybhyve.typings import BHyveDevice
 
 
@@ -44,11 +43,13 @@ SELECT_TYPES: tuple[BHyveSelectEntityDescription, ...] = (
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    _hass: HomeAssistant,
+    entry: BHyveConfigEntry,
+    async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the BHyve select platform from a config entry."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
-    devices = hass.data[DOMAIN][entry.entry_id]["devices"]
+    coordinator = entry.runtime_data.coordinator
+    devices = entry.runtime_data.devices
 
     entities = [
         BHyveSelectEntity(coordinator, device, description)

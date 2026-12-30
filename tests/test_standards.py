@@ -12,6 +12,7 @@ PACKAGE = Path(__file__).parents[1] / "custom_components" / "bhyve"
 MODULES = sorted(PACKAGE.rglob("*.py"))
 FORBIDDEN = {
     r"\bClientSession\(": "get the web session from Home Assistant's helpers",
+    r"\bhass\.data\[DOMAIN\]|\bhass\.data\.setdefault\(": "use entry.runtime_data",
     r"(?<!native_)(?<!suggested_)\bunit_of_measurement\s*[=(]": (
         "use native_unit_of_measurement"
     ),

@@ -5,13 +5,10 @@ from collections.abc import Awaitable, Callable, Coroutine
 from functools import wraps
 from typing import Any, Concatenate
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_PASSWORD,
     CONF_USERNAME,
     EVENT_HOMEASSISTANT_STOP,
-    MAJOR_VERSION,
-    MINOR_VERSION,
     Platform,
 )
 from homeassistant.core import HomeAssistant
@@ -37,19 +34,13 @@ from .const import (
     LOGGER,
     MANUFACTURER,
 )
-from .coordinator import BHyveDataUpdateCoordinator
+from .coordinator import BHyveConfigEntry, BHyveData, BHyveDataUpdateCoordinator
 from .pybhyve import BHyveClient
 from .pybhyve.errors import AuthenticationError, BHyveError
 from .services import async_setup_services
 from .util import filter_configured_devices
 
 _LOGGER = logging.getLogger(__name__)
-
-# Home Assistant 2026.8 added `via_device_id` to DeviceInfo and deprecated
-# `via_device`, which stops working in 2027.8. Older releases reject the new key.
-# Checked by version: 2026.12 made DeviceInfo a dataclass and deprecated reading
-# `DeviceInfo.__optional_keys__`.
-VIA_DEVICE_ID_SUPPORTED = (MAJOR_VERSION, MINOR_VERSION) >= (2026, 8)
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -68,7 +59,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: BHyveConfigEntry) -> bool:
     """Set up BHyve from a config entry."""
     client = BHyveClient(
         entry.data[CONF_USERNAME],
@@ -93,7 +84,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Filter the device list to those that are enabled in options
     try:
         all_devices = await client.devices
-        programs = await client.timer_programs
     except (BHyveError, TimeoutError) as err:
         raise ConfigEntryNotReady(err) from err
     devices = filter_configured_devices(entry, all_devices)
@@ -130,12 +120,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator.gateway_to_bridge = gateway_to_bridge
     coordinator.bridge_device_ids = bridge_device_ids
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
-        "client": client,
-        "coordinator": coordinator,
-        "devices": devices,
-        "programs": programs,
-    }
+    entry.runtime_data = BHyveData(
+        client=client, coordinator=coordinator, devices=devices
+    )
 
     # WebSocket callback routes to coordinator
     async def async_update_callback(data: dict) -> None:
@@ -176,32 +163,18 @@ async def remove_devices_from_registry(
             _LOGGER.exception("Failed to remove device %s from registry", device.id)
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: BHyveConfigEntry) -> bool:
     """Unload a config entry."""
-    data = hass.data[DOMAIN].get(entry.entry_id)
-    if data:
-        client = data.get("client")
-        if client:
-            await client.stop()
-
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id)
-
-    return unload_ok
-
-
-def build_device_info(device: BHyveDevice) -> DeviceInfo:
-    """Describe a B-hyve device for the device registry."""
-    return DeviceInfo(**build_device_fields(device))
+    await entry.runtime_data.client.stop()
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 def build_device_fields(device: BHyveDevice) -> dict[str, Any]:
     """
     Return a B-hyve device's registry fields as a plain dict.
 
-    Home Assistant 2026.12 made DeviceInfo a dataclass and deprecated setting,
-    reading or unpacking it like a mapping, while older releases have a
-    TypedDict. A plain dict is built and unpacked the same way on both.
+    DeviceInfo is a dataclass, so it can't be unpacked into the device
+    registry, or have a field added once it's built.
     """
     device_id = device.get("id", "")
     connections: set[tuple[str, str]] = set()
@@ -245,13 +218,10 @@ class BHyveCoordinatorEntity(CoordinatorEntity[BHyveDataUpdateCoordinator]):
             gateway_topic = device.get("device_gateway_topic")
             gateway_to_bridge = getattr(coordinator, "gateway_to_bridge", {})
             bridge_id = gateway_to_bridge.get(gateway_topic) if gateway_topic else None
-            if bridge_id and VIA_DEVICE_ID_SUPPORTED:
-                # async_setup_entry registered the bridge, so its id is known.
-                bridge_device_ids = getattr(coordinator, "bridge_device_ids", {})
-                if bridge_entry_id := bridge_device_ids.get(bridge_id):
-                    device_fields["via_device_id"] = bridge_entry_id
-            elif bridge_id:
-                device_fields["via_device"] = (DOMAIN, bridge_id)
+            # async_setup_entry registered the bridge, so its id is known.
+            bridge_device_ids = getattr(coordinator, "bridge_device_ids", {})
+            if bridge_entry_id := bridge_device_ids.get(bridge_id):
+                device_fields["via_device_id"] = bridge_entry_id
 
         self._attr_device_info = DeviceInfo(**device_fields)
 

@@ -591,7 +591,7 @@ async def test_every_poll_reaches_orbit(
 ) -> None:
     """A poll that comes just under 5 minutes after the last still fetches."""
     entry = await setup_entry(hass)
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    coordinator = entry.runtime_data.coordinator
     before = cloud.count("get", "/v1/devices")
 
     for _ in range(3):
@@ -607,7 +607,7 @@ async def test_landscapes_are_fetched_hourly(
     """Settings that rarely change don't cost a request at every poll."""
     path = f"/v1/landscape_descriptions/{SPRINKLER_ID}"
     entry = await setup_entry(hass)
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    coordinator = entry.runtime_data.coordinator
     fetched = []
 
     for _ in range(12):

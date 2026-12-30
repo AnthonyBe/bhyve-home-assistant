@@ -10,7 +10,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from homeassistant.components.diagnostics import REDACTED
 
-from custom_components.bhyve.const import CONF_CLIENT, DOMAIN
 from custom_components.bhyve.diagnostics import async_get_config_entry_diagnostics
 from custom_components.bhyve.pybhyve.client import BHyveClient
 from custom_components.bhyve.pybhyve.redact import redact
@@ -42,8 +41,8 @@ async def test_diagnostics_hide_personal_details(hass: HomeAssistant) -> None:
     cloud.valid_tokens.add("token")
     client = BHyveClient("user", "pass", cloud)
     client._token = "token"
-    entry = MagicMock(entry_id="entry")
-    hass.data[DOMAIN] = {entry.entry_id: {CONF_CLIENT: client}}
+    entry = MagicMock()
+    entry.runtime_data.client = client
 
     result = await async_get_config_entry_diagnostics(hass, entry)
 

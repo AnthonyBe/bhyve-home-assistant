@@ -172,10 +172,9 @@ class BhyveOptionsFlowHandler(OptionsFlowWithReload):
         if self.config_entry.state != ConfigEntryState.LOADED:
             return self.async_abort(reason="unknown")
 
-        data = self.hass.data[DOMAIN][self.config_entry.entry_id]
         try:
             # The client logs in again by itself if its session has expired.
-            devices = await data["client"].devices
+            devices = await self.config_entry.runtime_data.client.devices
         except AuthenticationError:
             return self.async_abort(reason="invalid_auth")
         except (BHyveError, TimeoutError):

@@ -9,7 +9,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from custom_components.bhyve.coordinator import BHyveDataUpdateCoordinator
+from custom_components.bhyve.coordinator import BHyveData, BHyveDataUpdateCoordinator
 from custom_components.bhyve.pybhyve.errors import RequestError, WebsocketError
 from custom_components.bhyve.pybhyve.typings import BHyveDevice, BHyveTimerProgram
 from custom_components.bhyve.switch import (
@@ -193,15 +193,11 @@ class TestAsyncSetupEntry:
         mock_coordinator: MagicMock,
     ) -> None:
         """Test setting up switches for sprinkler devices with programs."""
-        # Setup mock data in hass
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "coordinator": mock_coordinator,
-                    "devices": [mock_sprinkler_device],
-                }
-            }
-        }
+        mock_config_entry.runtime_data = BHyveData(
+            client=MagicMock(),
+            coordinator=mock_coordinator,
+            devices=[mock_sprinkler_device],
+        )
 
         # Mock async_add_entities
         async_add_entities = MagicMock()
@@ -246,15 +242,9 @@ class TestAsyncSetupEntry:
             {},
         )
 
-        # Setup mock data in hass
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "coordinator": coordinator,
-                    "devices": [device_without_status],
-                }
-            }
-        }
+        mock_config_entry.runtime_data = BHyveData(
+            client=MagicMock(), coordinator=coordinator, devices=[device_without_status]
+        )
 
         # Mock async_add_entities
         async_add_entities = MagicMock()
@@ -289,15 +279,9 @@ class TestAsyncSetupEntry:
             {},
         )
 
-        # Setup mock data in hass
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "coordinator": coordinator,
-                    "devices": [flood_device],
-                }
-            }
-        }
+        mock_config_entry.runtime_data = BHyveData(
+            client=MagicMock(), coordinator=coordinator, devices=[flood_device]
+        )
 
         # Mock async_add_entities
         async_add_entities = MagicMock()
@@ -985,15 +969,11 @@ class TestDynamicProgramCreation:
         mock_coordinator: MagicMock,
     ) -> None:
         """Test that bhyve_program_created event creates a new switch entity."""
-        # Setup mock data in hass
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "coordinator": mock_coordinator,
-                    "devices": [mock_sprinkler_device],
-                }
-            }
-        }
+        mock_config_entry.runtime_data = BHyveData(
+            client=MagicMock(),
+            coordinator=mock_coordinator,
+            devices=[mock_sprinkler_device],
+        )
 
         # Track all calls to async_add_entities
         all_added_entities: list[list] = []
@@ -1051,15 +1031,11 @@ class TestDynamicProgramCreation:
         mock_coordinator: MagicMock,
     ) -> None:
         """Test that program created event for unknown device is ignored."""
-        # Setup mock data in hass
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "coordinator": mock_coordinator,
-                    "devices": [mock_sprinkler_device],
-                }
-            }
-        }
+        mock_config_entry.runtime_data = BHyveData(
+            client=MagicMock(),
+            coordinator=mock_coordinator,
+            devices=[mock_sprinkler_device],
+        )
 
         # Track all calls to async_add_entities
         all_added_entities: list[list] = []
@@ -1446,18 +1422,12 @@ class TestBHyveSmartWateringSwitch:
             {},
         )
 
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "coordinator": coordinator,
-                    "devices": [device],
-                }
-            }
-        }
-
         entry = MagicMock(spec=ConfigEntry)
         entry.entry_id = "test_entry_id"
         entry.options = {}
+        entry.runtime_data = BHyveData(
+            client=MagicMock(), coordinator=coordinator, devices=[device]
+        )
         entry.async_on_unload = lambda _cb: None
 
         added_entities: list = []

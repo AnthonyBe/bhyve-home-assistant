@@ -48,6 +48,18 @@ RAIN_DELAY_START_TOLERANCE = timedelta(minutes=1)
 RAIN_DELAY_EVENT_MAX_AGE = timedelta(minutes=30)
 
 
+type BHyveConfigEntry = ConfigEntry[BHyveData]
+
+
+@dataclass(frozen=True, kw_only=True)
+class BHyveData:
+    """What a loaded account keeps in memory."""
+
+    client: BHyveClient
+    coordinator: BHyveDataUpdateCoordinator
+    devices: list[BHyveDevice]
+
+
 @dataclass(frozen=True)
 class _RainDelayEvent:
     """The latest rain_delay event seen for a device."""

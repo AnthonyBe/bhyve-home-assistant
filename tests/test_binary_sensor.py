@@ -1,6 +1,6 @@
 """Test BHyve binary sensor entities."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
@@ -12,7 +12,7 @@ from custom_components.bhyve.binary_sensor import (
     BHyveBinarySensor,
     async_setup_entry,
 )
-from custom_components.bhyve.coordinator import BHyveDataUpdateCoordinator
+from custom_components.bhyve.coordinator import BHyveData, BHyveDataUpdateCoordinator
 from custom_components.bhyve.pybhyve.typings import BHyveDevice
 
 from . import device_info_value
@@ -128,15 +128,11 @@ class TestAsyncSetupEntry:
         mock_coordinator: MagicMock,
     ) -> None:
         """Test setting up binary sensors for flood devices."""
-        # Setup mock data in hass
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "coordinator": mock_coordinator,
-                    "devices": [mock_flood_device],
-                }
-            }
-        }
+        mock_config_entry.runtime_data = BHyveData(
+            client=MagicMock(),
+            coordinator=mock_coordinator,
+            devices=[mock_flood_device],
+        )
 
         # Mock async_add_entities
         async_add_entities = MagicMock()
@@ -181,14 +177,9 @@ class TestAsyncSetupEntry:
             }
         )
 
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "coordinator": coordinator,
-                    "devices": [sprinkler_device],
-                }
-            }
-        }
+        mock_config_entry.runtime_data = BHyveData(
+            client=MagicMock(), coordinator=coordinator, devices=[sprinkler_device]
+        )
 
         async_add_entities = MagicMock()
         await async_setup_entry(hass, mock_config_entry, async_add_entities)
@@ -224,14 +215,9 @@ class TestAsyncSetupEntry:
             }
         )
 
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "coordinator": coordinator,
-                    "devices": [bridge_device],
-                }
-            }
-        }
+        mock_config_entry.runtime_data = BHyveData(
+            client=MagicMock(), coordinator=coordinator, devices=[bridge_device]
+        )
 
         async_add_entities = MagicMock()
         await async_setup_entry(hass, mock_config_entry, async_add_entities)
@@ -260,14 +246,9 @@ class TestAsyncSetupEntry:
             }
         )
 
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "coordinator": coordinator,
-                    "devices": [unknown_device],
-                }
-            }
-        }
+        mock_config_entry.runtime_data = BHyveData(
+            client=MagicMock(), coordinator=coordinator, devices=[unknown_device]
+        )
 
         async_add_entities = MagicMock()
         await async_setup_entry(hass, mock_config_entry, async_add_entities)
@@ -924,28 +905,12 @@ class TestBridgeViaDevice:
         coordinator.gateway_to_bridge = {"devices-1": "bridge-id-123"}
         coordinator.bridge_device_ids = {"bridge-id-123": "registry-id-abc"}
 
-        with patch("custom_components.bhyve.VIA_DEVICE_ID_SUPPORTED", new=True):
-            sensor = self._flood_sensor(coordinator, "devices-1")
+        sensor = self._flood_sensor(coordinator, "devices-1")
 
         assert (
             device_info_value(sensor.device_info, "via_device_id") == "registry-id-abc"
         )
         assert device_info_value(sensor.device_info, "via_device") is None
-
-    async def test_child_device_links_by_identifier_on_old_ha(self) -> None:
-        """Before HA 2026.8 the link uses the deprecated via_device identifier."""
-        coordinator = create_mock_coordinator({})
-        coordinator.gateway_to_bridge = {"devices-1": "bridge-id-123"}
-        coordinator.bridge_device_ids = {"bridge-id-123": "registry-id-abc"}
-
-        with patch("custom_components.bhyve.VIA_DEVICE_ID_SUPPORTED", new=False):
-            sensor = self._flood_sensor(coordinator, "devices-1")
-
-        assert device_info_value(sensor.device_info, "via_device") == (
-            "bhyve",
-            "bridge-id-123",
-        )
-        assert device_info_value(sensor.device_info, "via_device_id") is None
 
     async def test_child_device_with_unregistered_bridge_has_no_link(self) -> None:
         """No link is set when the bridge is missing from the registry."""
@@ -953,8 +918,7 @@ class TestBridgeViaDevice:
         coordinator.gateway_to_bridge = {"devices-1": "bridge-id-123"}
         coordinator.bridge_device_ids = {}
 
-        with patch("custom_components.bhyve.VIA_DEVICE_ID_SUPPORTED", new=True):
-            sensor = self._flood_sensor(coordinator, "devices-1")
+        sensor = self._flood_sensor(coordinator, "devices-1")
 
         assert device_info_value(sensor.device_info, "via_device_id") is None
         assert device_info_value(sensor.device_info, "via_device") is None
@@ -1014,10 +978,6 @@ class TestBridgeViaDevice:
         coordinator.gateway_to_bridge = {"devices-1": "bridge-id-123"}
         coordinator.bridge_device_ids = {"bridge-id-123": "registry-id-abc"}
 
-        for supported in (True, False):
-            with patch(
-                "custom_components.bhyve.VIA_DEVICE_ID_SUPPORTED", new=supported
-            ):
-                self._flood_sensor(coordinator, "devices-1")
+        self._flood_sensor(coordinator, "devices-1")
 
         assert "DeviceInfo" not in caplog.text
