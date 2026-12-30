@@ -4,6 +4,8 @@ This version is a fork of [sebr/bhyve-home-assistant](https://github.com/sebr/bh
 
 ## Unreleased
 
+- The diagnostics download no longer shows your postcode, account ID, device MAC addresses and notes, or the IDs of your hub and weather data. If you posted diagnostics from an older version, you may want to edit it
+- Debug logs hide the same details, and opening the options no longer logs your devices with their address. The integration's own warning about a failed login no longer includes your email address, but Home Assistant's still does, because the account is named after it
 - If there is no internet or DNS when Home Assistant starts, the integration tries again by itself. It used to fail until you reloaded it
 - Changing a program or smart watering while offline shows an error that says why, instead of "unknown error"
 - Adding an account shows "cannot connect" when Orbit accepts the login but doesn't return the devices, so you can try again

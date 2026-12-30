@@ -382,7 +382,7 @@ class BHyveClient:
             "device_id": device_id,
             "delay": hours,
         }
-        _LOGGER.info("Setting rain delay: %s", payload)
+        _LOGGER.debug("Setting rain delay: %s", payload)
         await self.send_message(payload)
 
     async def set_manual_preset_runtime(self, device_id: str, minutes: int) -> None:
@@ -392,5 +392,5 @@ class BHyveClient:
             "device_id": device_id,
             "seconds": minutes * 60,
         }
-        _LOGGER.info("Setting manual preset runtime: %s", payload)
+        _LOGGER.debug("Setting manual preset runtime: %s", payload)
         await self.send_message(payload)

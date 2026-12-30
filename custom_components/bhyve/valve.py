@@ -28,6 +28,7 @@ from custom_components.bhyve.pybhyve.typings import BHyveZoneLandscape
 from . import BHyveCoordinatorEntity, async_run_each, bhyve_command
 from .const import DEVICE_SPRINKLER, DOMAIN, EVENT_CHANGE_MODE
 from .pybhyve.errors import BHyveError
+from .pybhyve.redact import redact
 from .util import (
     next_watering_time,
     orbit_time_to_local_time,
@@ -502,7 +503,7 @@ class BHyveZoneValve(BHyveCoordinatorEntity, ValveEntity):
             )
 
             if landscape is not None:
-                _LOGGER.debug("Landscape data %s", landscape)
+                _LOGGER.debug("Landscape data %s", redact(landscape))
 
                 # Define the minimum landscape update json payload
                 landscape_update = BHyveZoneLandscape(

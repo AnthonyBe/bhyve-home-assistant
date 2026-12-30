@@ -217,6 +217,7 @@ class FakeOrbitCloud:
     devices: list[dict[str, Any]] = field(default_factory=default_devices)
     programs: list[dict[str, Any]] = field(default_factory=default_programs)
     history: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    landscapes: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     # Path prefixes that answer with an HTTP error, e.g. {"/v1/devices": 500}.
     failures: dict[str, int] = field(default_factory=dict)
     websocket_down: bool = False
@@ -250,6 +251,14 @@ class FakeOrbitCloud:
     def count(self, method: str, path: str) -> int:
         """Count requests for a method and path."""
         return sum(1 for r in self.requests if r.method == method and r.path == path)
+
+    def landscape_updates(self) -> list[float]:
+        """Return the water levels sent to the cloud."""
+        return [
+            r.body["landscape_description"]["current_water_level"]
+            for r in self.requests
+            if r.method == "put" and r.path.startswith("/v1/landscape_descriptions/")
+        ]
 
     # aiohttp.ClientSession interface used by BHyveClient and OrbitWebsocket.
 
@@ -304,7 +313,8 @@ class FakeOrbitCloud:
                 device_id = path.rsplit("/", 1)[-1]
                 return FakeResponse(200, self.history.get(device_id, []))
             if path.startswith("/v1/landscape_descriptions/"):
-                return FakeResponse(200, [])
+                device_id = path.rsplit("/", 1)[-1]
+                return FakeResponse(200, self.landscapes.get(device_id, []))
         if method == "put":
             return FakeResponse(200, {})
         return FakeResponse(404, {"error": f"no route for {method} {path}"})

@@ -12,6 +12,7 @@ from aiohttp import ClientWebSocketResponse, WSMsgType
 
 from .const import WEB_HOST
 from .errors import WebsocketError
+from .redact import redact
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -177,21 +178,7 @@ class OrbitWebsocket:
                             data = self._parse(msg.data)
                             if data is None:
                                 continue
-                            log_data = data
-                            if (
-                                isinstance(data.get("program"), dict)
-                                and "watering_plan" in data["program"]
-                            ):
-                                log_data = {
-                                    **data,
-                                    "program": {
-                                        **data["program"],
-                                        "watering_plan": "<removed>",
-                                    },
-                                }
-                            _LOGGER.debug(
-                                "msg received:\n%s", json.dumps(log_data, indent=2)
-                            )
+                            self._log_message(data)
                             task = ensure_future(self._async_callback(data))
                             # Add task to the set to create a strong reference, and
                             # discard when finished so it can be garbage collected
@@ -251,6 +238,16 @@ class OrbitWebsocket:
             else:
                 _LOGGER.info("Reconnecting websocket; state: %s", self.state)
                 self.retry()
+
+    @staticmethod
+    def _log_message(data: dict[str, Any]) -> None:
+        """Log a message, without personal details or its long watering plan."""
+        if not _LOGGER.isEnabledFor(logging.DEBUG):
+            return
+        program = data.get("program")
+        if isinstance(program, dict) and "watering_plan" in program:
+            data = {**data, "program": {**program, "watering_plan": "<removed>"}}
+        _LOGGER.debug("msg received:\n%s", json.dumps(redact(data), indent=2))
 
     @staticmethod
     def _parse(text: str) -> dict[str, Any] | None:

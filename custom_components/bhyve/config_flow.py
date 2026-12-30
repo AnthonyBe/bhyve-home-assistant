@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -181,8 +180,6 @@ class BhyveOptionsFlowHandler(OptionsFlowWithReload):
             return self.async_abort(reason="invalid_auth")
         except (BHyveError, TimeoutError):
             return self.async_abort(reason="cannot_connect")
-
-        _LOGGER.debug("Devices: %s", json.dumps(devices))
 
         device_options = {
             str(d.get("id")): f"{d.get('name', 'Unnamed device')}"
