@@ -1,11 +1,11 @@
 {
   "domain": "bhyve",
   "name": "Orbit B-hyve",
-  "codeowners": ["@sebr"],
+  "codeowners": ["@AnthonyBe"],
   "config_flow": true,
-  "documentation": "https://github.com/sebr/bhyve-home-assistant/blob/main/README.md",
+  "documentation": "https://github.com/AnthonyBe/bhyve-home-assistant",
   "integration_type": "hub",
   "iot_class": "cloud_push",
-  "issue_tracker": "https://github.com/sebr/bhyve-home-assistant/issues",
+  "issue_tracker": "https://github.com/AnthonyBe/bhyve-home-assistant/issues",
   "version": "4.1.4-beta1"
 }

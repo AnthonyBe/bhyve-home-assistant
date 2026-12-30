@@ -4,7 +4,7 @@ about: Create a request to support a new BHyve device
 title: ''
 labels: ''
 assignees:
-  - sebr
+  - AnthonyBe
 
 ---
 
