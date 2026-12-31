@@ -337,7 +337,7 @@ class TestDeletedPrograms:
         """A program_changed delete removes the switch straight away."""
         FakeClient.programs = [program("p1", "Morning"), program("p2", "Evening")]
         entry = await setup_integration(hass)
-        coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+        coordinator = entry.runtime_data.coordinator
         assert program_switch(hass, "p1") is not None
 
         with patch.object(coordinator, "async_update_listeners"):

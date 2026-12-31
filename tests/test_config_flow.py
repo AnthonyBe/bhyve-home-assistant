@@ -4,16 +4,16 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant import data_entry_flow
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.bhyve.config_flow import (
     BHyveConfigFlow as ConfigFlow,
 )
-from custom_components.bhyve.config_flow import (
-    BhyveOptionsFlowHandler,
-)
-from custom_components.bhyve.const import CONF_DEVICES, DEVICE_BRIDGE
+from custom_components.bhyve.const import CONF_DEVICES, DEVICE_BRIDGE, DOMAIN
+from custom_components.bhyve.coordinator import BHyveData
 from custom_components.bhyve.pybhyve.errors import AuthenticationError, BHyveError
 
 # Test constants
@@ -279,153 +279,87 @@ class TestConfigFlow:
             assert result["errors"] == {"base": "invalid_auth"}
 
 
-@pytest.mark.skip(
-    reason="OptionsFlow tests disabled due to Home Assistant framework constraints"
-)
+@pytest.mark.usefixtures("enable_custom_integrations")
 class TestOptionsFlow:
-    """Test the options flow."""
+    """Test the options flow, opened the way Home Assistant opens it."""
+
+    @staticmethod
+    def loaded_entry(hass: HomeAssistant, client: MagicMock) -> MockConfigEntry:
+        """Return a loaded account that uses the client."""
+        entry = MockConfigEntry(domain=DOMAIN, options={CONF_DEVICES: [TEST_DEVICE_ID]})
+        entry.add_to_hass(hass)
+        entry.mock_state(hass, ConfigEntryState.LOADED)
+        entry.runtime_data = BHyveData(
+            client=client, coordinator=MagicMock(), devices=[]
+        )
+        return entry
 
     async def test_options_flow_success(
         self, hass: HomeAssistant, mock_bhyve_client: MagicMock
     ) -> None:
-        """Test successful options flow."""
-        # Mock config entry
-        mock_config_entry = MagicMock()
-        mock_config_entry.state = "loaded"
-        mock_config_entry.entry_id = "test_entry_id"
-        mock_config_entry.options = {CONF_DEVICES: [TEST_DEVICE_ID]}
+        """Picking other devices saves them and reloads the account."""
+        entry = self.loaded_entry(hass, mock_bhyve_client)
 
-        # Setup mock data in hass
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "client": mock_bhyve_client,
-                }
-            }
-        }
+        form = await hass.config_entries.options.async_init(entry.entry_id)
 
-        with patch(
-            "homeassistant.helpers.frame.report_usage"
-        ):  # Suppress the deprecation warning
-            options_flow = BhyveOptionsFlowHandler(mock_config_entry)
-            options_flow.hass = hass
-
-        result = await options_flow.async_step_init()
-
-        assert result["type"] == data_entry_flow.FlowResultType.FORM
-        assert result["step_id"] == "init"
+        assert form["type"] == data_entry_flow.FlowResultType.FORM
+        assert form["step_id"] == "init"
         # The running client renews its own session; a login here would only
         # replace the live token.
         mock_bhyve_client.login.assert_not_awaited()
 
-        # Test completing the options flow
-        result = await options_flow.async_step_init({CONF_DEVICES: [TEST_DEVICE_ID]})
+        with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+            result = await hass.config_entries.options.async_configure(
+                form["flow_id"], {CONF_DEVICES: ["device-789"]}
+            )
 
         assert result["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
-        assert result["data"] == {CONF_DEVICES: [TEST_DEVICE_ID]}
+        assert entry.options == {CONF_DEVICES: ["device-789"]}
+        reload.assert_called_once_with(entry.entry_id)
 
-    async def test_options_flow_auth_error(self, hass: HomeAssistant) -> None:
-        """Test options flow with authentication error."""
-        mock_client = client_whose_devices_raise(AuthenticationError("Invalid"))
+    @pytest.mark.parametrize(
+        ("error", "reason"),
+        [
+            (AuthenticationError("Invalid"), "invalid_auth"),
+            (BHyveError("Connection failed"), "cannot_connect"),
+            (TimeoutError(), "cannot_connect"),
+        ],
+    )
+    async def test_options_flow_reports_errors(
+        self, hass: HomeAssistant, error: Exception, reason: str
+    ) -> None:
+        """The flow says why it can't list the devices."""
+        entry = self.loaded_entry(hass, client_whose_devices_raise(error))
 
-        mock_config_entry = MagicMock()
-        mock_config_entry.state = "loaded"
-        mock_config_entry.entry_id = "test_entry_id"
-
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "client": mock_client,
-                }
-            }
-        }
-
-        with patch(
-            "homeassistant.helpers.frame.report_usage"
-        ):  # Suppress the deprecation warning
-            options_flow = BhyveOptionsFlowHandler(mock_config_entry)
-            options_flow.hass = hass
-
-        result = await options_flow.async_step_init()
+        result = await hass.config_entries.options.async_init(entry.entry_id)
 
         assert result["type"] == data_entry_flow.FlowResultType.ABORT
-        assert result["reason"] == "invalid_auth"
-
-    async def test_options_flow_connection_error(self, hass: HomeAssistant) -> None:
-        """Test options flow with connection error."""
-        mock_client = client_whose_devices_raise(BHyveError("Connection failed"))
-
-        mock_config_entry = MagicMock()
-        mock_config_entry.state = "loaded"
-        mock_config_entry.entry_id = "test_entry_id"
-
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "client": mock_client,
-                }
-            }
-        }
-
-        with patch(
-            "homeassistant.helpers.frame.report_usage"
-        ):  # Suppress the deprecation warning
-            options_flow = BhyveOptionsFlowHandler(mock_config_entry)
-            options_flow.hass = hass
-
-        result = await options_flow.async_step_init()
-
-        assert result["type"] == data_entry_flow.FlowResultType.ABORT
-        assert result["reason"] == "cannot_connect"
+        assert result["reason"] == reason
 
     async def test_options_flow_config_not_loaded(self, hass: HomeAssistant) -> None:
-        """Test options flow when config entry is not loaded."""
-        mock_config_entry = MagicMock()
-        mock_config_entry.state = "not_loaded"
+        """The flow stops when the account isn't loaded."""
+        entry = MockConfigEntry(domain=DOMAIN)
+        entry.add_to_hass(hass)
 
-        with patch(
-            "homeassistant.helpers.frame.report_usage"
-        ):  # Suppress the deprecation warning
-            options_flow = BhyveOptionsFlowHandler(mock_config_entry)
-            options_flow.hass = hass
-
-        result = await options_flow.async_step_init()
+        result = await hass.config_entries.options.async_init(entry.entry_id)
 
         assert result["type"] == data_entry_flow.FlowResultType.ABORT
         assert result["reason"] == "unknown"
 
-    async def test_options_flow_filters_bridge_devices(
+    async def test_options_flow_filters_devices(
         self, hass: HomeAssistant, mock_bhyve_client: MagicMock
     ) -> None:
-        """Test options flow filters out bridge devices."""
-        mock_config_entry = MagicMock()
-        mock_config_entry.state = "loaded"
-        mock_config_entry.entry_id = "test_entry_id"
-        mock_config_entry.options = {CONF_DEVICES: [TEST_DEVICE_ID]}
+        """Hubs aren't offered, and a device that is gone isn't ticked."""
+        entry = self.loaded_entry(hass, mock_bhyve_client)
+        hass.config_entries.async_update_entry(
+            entry, options={CONF_DEVICES: [TEST_DEVICE_ID, "gone"]}
+        )
 
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "client": mock_bhyve_client,
-                }
-            }
-        }
+        result = await hass.config_entries.options.async_init(entry.entry_id)
 
-        with patch(
-            "homeassistant.helpers.frame.report_usage"
-        ):  # Suppress the deprecation warning
-            options_flow = BhyveOptionsFlowHandler(mock_config_entry)
-            options_flow.hass = hass
-
-        result = await options_flow.async_step_init()
-
-        # Check that bridge device is filtered out
-        device_schema = result["data_schema"].schema[CONF_DEVICES]
-        device_options = device_schema.options
-
-        assert TEST_BRIDGE_DEVICE_ID not in device_options
-        assert TEST_DEVICE_ID in device_options
-        assert "device-789" in device_options
+        [(field, choices)] = result["data_schema"].schema.items()
+        assert set(choices.options) == {TEST_DEVICE_ID, "device-789"}
+        assert field.default() == [TEST_DEVICE_ID]
 
 
 class TestConfigFlowHelpers:

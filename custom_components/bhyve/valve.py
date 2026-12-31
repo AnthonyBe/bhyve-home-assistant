@@ -31,11 +31,10 @@ from .util import (
 )
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-    from .coordinator import BHyveDataUpdateCoordinator
+    from .coordinator import BHyveConfigEntry, BHyveDataUpdateCoordinator
     from .pybhyve.typings import BHyveDevice, BHyveTimerProgram, BHyveZone
 
 _LOGGER = logging.getLogger(__name__)
@@ -81,13 +80,13 @@ VALVE_DESCRIPTION = BHyveValveEntityDescription(
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    _hass: HomeAssistant,
+    entry: BHyveConfigEntry,
+    async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the BHyve valve platform from a config entry."""
-    coordinator: BHyveDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id][
-        "coordinator"
-    ]
-    devices: list[BHyveDevice] = hass.data[DOMAIN][entry.entry_id]["devices"]
+    coordinator = entry.runtime_data.coordinator
+    devices = entry.runtime_data.devices
 
     valves = []
 

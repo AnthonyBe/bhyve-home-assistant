@@ -6,21 +6,19 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.diagnostics import async_redact_data
 
-from .const import CONF_CLIENT, DOMAIN
 from .pybhyve.const import TO_REDACT
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
-    from .pybhyve.client import BHyveClient
+    from .coordinator import BHyveConfigEntry
 
 
 async def async_get_config_entry_diagnostics(
-    hass: HomeAssistant, entry: ConfigEntry
+    _hass: HomeAssistant, entry: BHyveConfigEntry
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
-    bhyve: BHyveClient = hass.data[DOMAIN][entry.entry_id][CONF_CLIENT]
+    bhyve = entry.runtime_data.client
 
     devices = await bhyve.devices
     programs = await bhyve.timer_programs

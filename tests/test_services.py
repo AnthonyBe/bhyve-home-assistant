@@ -325,7 +325,7 @@ async def test_missing_program(
     """A program B-hyve no longer returns is not sent back with one setting."""
     entry = await setup_entry(hass)
     program = entity_id(hass, "switch", PROGRAM_SWITCH)
-    del hass.data[DOMAIN][entry.entry_id]["coordinator"].data["programs"][PROGRAM_ID]
+    del entry.runtime_data.coordinator.data["programs"][PROGRAM_ID]
 
     with pytest.raises(HomeAssistantError) as err:
         await hass.services.async_call(

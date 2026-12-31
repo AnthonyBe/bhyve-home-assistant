@@ -7,7 +7,6 @@ LOGGER: Logger = getLogger(__package__)
 DOMAIN = "bhyve"
 MANUFACTURER = "Orbit BHyve"
 
-CONF_CLIENT = "client"
 CONF_DEVICES = "devices"
 
 DEVICE_BRIDGE = "bridge"

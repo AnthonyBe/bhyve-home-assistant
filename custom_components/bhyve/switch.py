@@ -26,11 +26,10 @@ from .pybhyve.typings import BHyveTimerProgram
 from .util import orbit_time_to_local_time, orbit_timestamp_now, rain_delay_active
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-    from .coordinator import BHyveDataUpdateCoordinator
+    from .coordinator import BHyveConfigEntry, BHyveDataUpdateCoordinator
     from .pybhyve.typings import BHyveDevice
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,13 +84,13 @@ def _create_program_switch(
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: BHyveConfigEntry,
+    async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the BHyve switch platform from a config entry."""
-    coordinator: BHyveDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id][
-        "coordinator"
-    ]
-    devices: list[BHyveDevice] = hass.data[DOMAIN][entry.entry_id]["devices"]
+    coordinator = entry.runtime_data.coordinator
+    devices = entry.runtime_data.devices
 
     switches = []
     device_by_id = {}
@@ -184,7 +183,7 @@ async def async_setup_entry(
 
 def _remove_deleted_program_switches(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: BHyveConfigEntry,
     coordinator: BHyveDataUpdateCoordinator,
 ) -> None:
     """
@@ -225,7 +224,7 @@ def _orbit_device_id(hass: HomeAssistant, registry_device_id: str | None) -> str
     )
 
 
-def _listen_for_deleted_programs(hass: HomeAssistant, entry: ConfigEntry) -> None:
+def _listen_for_deleted_programs(hass: HomeAssistant, entry: BHyveConfigEntry) -> None:
     """Remove a program's switch when the program is deleted in the B-hyve app."""
 
     async def async_handle_program_deleted(event: Any) -> None:
