@@ -163,7 +163,6 @@ class BHyveZoneValve(BHyveCoordinatorEntity, ValveEntity):
 
         self._entity_picture: str | None = zone.get("image_url")
         self._zone_name: str = zone_name
-        self._smart_watering_enabled: bool = zone.get("smart_watering_enabled", False)
         self._initial_programs = device_programs
 
         self._optimistic_is_closed: bool | None = None
@@ -181,6 +180,13 @@ class BHyveZoneValve(BHyveCoordinatorEntity, ValveEntity):
         return self.device_data.get(
             "manual_preset_runtime_sec", DEFAULT_MANUAL_RUNTIME.seconds
         )
+
+    @property
+    def _smart_watering_enabled(self) -> bool:
+        """Return if the zone uses smart watering now, which the app can change."""
+        zones = self.device_data.get("zones", [])
+        zone = next((z for z in zones if z.get("station") == self._zone_id), self._zone)
+        return zone.get("smart_watering_enabled", False)
 
     @property
     def is_closed(self) -> bool:

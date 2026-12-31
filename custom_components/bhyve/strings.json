@@ -244,7 +244,7 @@
       "message": "B-hyve has no landscape settings for {zone}, so its soil moisture can't be set"
     },
     "program_missing": {
-      "message": "B-hyve did not return this program for {device}, so it can't be started"
+      "message": "B-hyve no longer returns this program for {device}, so it can't be started or changed"
     },
     "smart_watering_off": {
       "message": "{zone} does not use smart watering, so its soil moisture can't be set"

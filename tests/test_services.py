@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
-from unittest.mock import patch
 
 import pytest
 import voluptuous as vol
@@ -30,6 +30,7 @@ from .test_integration import (
     LANDSCAPE,
     PROGRAM_SWITCH,
     RAIN_DELAY_SWITCH,
+    advance,
     cloud,
     connect_to_cloud,
     entity_id,
@@ -38,6 +39,7 @@ from .test_integration import (
 from .test_standards import PACKAGE
 
 if TYPE_CHECKING:
+    from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
 
 __all__ = ["cloud", "connect_to_cloud"]
@@ -252,53 +254,87 @@ async def test_soil_moisture_without_smart_watering(
     """Setting the level of a zone that has none fails instead of passing."""
     await setup_entry(hass)
     valve = entity_id(hass, "valve", FRONT_YARD_VALVE)
-    entity = hass.data["valve"].get_entity(valve)
 
-    with (
-        patch.object(entity, "_smart_watering_enabled", new=False),
-        pytest.raises(ServiceValidationError) as err,
-    ):
+    with pytest.raises(ServiceValidationError) as err:
         await call(hass, "set_smart_watering_soil_moisture", valve, percentage=50)
 
     assert err.value.translation_key == "smart_watering_off"
-    assert not [r for r in cloud.requests if r.method == "put"]
+    assert cloud.landscape_updates() == []
+
+
+async def test_soil_moisture_after_turning_smart_watering_on(
+    hass: HomeAssistant, cloud: FakeOrbitCloud, freezer: FrozenDateTimeFactory
+) -> None:
+    """Smart watering turned on in the B-hyve app needs no restart."""
+    cloud.landscapes[SPRINKLER_ID] = [dict(LANDSCAPE)]
+    await setup_entry(hass)
+    valve = entity_id(hass, "valve", FRONT_YARD_VALVE)
+    assert hass.states.get(valve).attributes["smart_watering_enabled"] is False
+
+    cloud.device(SPRINKLER_ID)["zones"][0]["smart_watering_enabled"] = True
+    await advance(hass, freezer, timedelta(minutes=5))
+
+    assert hass.states.get(valve).attributes["smart_watering_enabled"] is True
+    await call(hass, "set_smart_watering_soil_moisture", valve, percentage=50)
+    assert cloud.landscape_updates() == [1.5]
 
 
 async def test_soil_moisture_without_landscape(
     hass: HomeAssistant, cloud: FakeOrbitCloud
 ) -> None:
     """Setting the level fails when B-hyve has no settings to work it out from."""
+    cloud.device(SPRINKLER_ID)["zones"][0]["smart_watering_enabled"] = True
     cloud.landscapes[SPRINKLER_ID] = [LANDSCAPE | {"station": 9}]
     await setup_entry(hass)
     valve = entity_id(hass, "valve", FRONT_YARD_VALVE)
-    entity = hass.data["valve"].get_entity(valve)
 
-    with (
-        patch.object(entity, "_smart_watering_enabled", new=True),
-        pytest.raises(HomeAssistantError) as err,
-    ):
+    with pytest.raises(HomeAssistantError) as err:
         await call(hass, "set_smart_watering_soil_moisture", valve, percentage=50)
 
     assert err.value.translation_key == "no_landscape"
-    assert not [r for r in cloud.requests if r.method == "put"]
+    assert cloud.landscape_updates() == []
 
 
 async def test_start_program(hass: HomeAssistant, cloud: FakeOrbitCloud) -> None:
-    """A program starts, or says that B-hyve no longer returns it."""
-    entry = await setup_entry(hass)
-    program = entity_id(hass, "switch", PROGRAM_SWITCH)
+    """A program starts."""
+    await setup_entry(hass)
 
-    await call(hass, "start_program", program)
+    await call(hass, "start_program", entity_id(hass, "switch", PROGRAM_SWITCH))
+
     [command] = cloud.socket.commands()
     assert command["device_id"] == SPRINKLER_ID
     assert command["program"]
 
-    programs = hass.data[DOMAIN][entry.entry_id]["coordinator"].data["programs"]
-    del programs[PROGRAM_ID]
+
+@pytest.mark.parametrize(
+    ("domain", "action", "data"),
+    [
+        (DOMAIN, "start_program", {}),
+        (DOMAIN, "update_program", {"budget": 75}),
+        ("switch", "turn_on", {}),
+        ("switch", "turn_off", {}),
+    ],
+)
+async def test_missing_program(
+    hass: HomeAssistant,
+    cloud: FakeOrbitCloud,
+    domain: str,
+    action: str,
+    data: dict[str, Any],
+) -> None:
+    """A program B-hyve no longer returns is not sent back with one setting."""
+    entry = await setup_entry(hass)
+    program = entity_id(hass, "switch", PROGRAM_SWITCH)
+    del hass.data[DOMAIN][entry.entry_id]["coordinator"].data["programs"][PROGRAM_ID]
+
     with pytest.raises(HomeAssistantError) as err:
-        await call(hass, "start_program", program)
+        await hass.services.async_call(
+            domain, action, {"entity_id": program, **data}, blocking=True
+        )
+
     assert err.value.translation_key == "program_missing"
-    assert len(cloud.socket.commands()) == 1
+    assert cloud.socket.commands() == []
+    assert not [r for r in cloud.requests if r.method == "put"]
 
 
 async def test_update_program(hass: HomeAssistant, cloud: FakeOrbitCloud) -> None:

@@ -311,12 +311,31 @@ class BHyveProgramSwitch(BHyveCoordinatorEntity, SwitchEntity):
         """Turn the switch off."""
         await self._update_program(enabled=False)
 
+    def _program_missing(self) -> HomeAssistantError:
+        """Return the error for a program that B-hyve no longer returns."""
+        return HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="program_missing",
+            translation_placeholders={"device": self._device_name},
+        )
+
+    def _program_to_send(self) -> BHyveTimerProgram:
+        """
+        Return a copy of the program's settings, to change and send.
+
+        B-hyve can stop returning a program while its switch is still loaded.
+        An update would then hold only the changed setting, so refuse it.
+        """
+        if not self.program_data:
+            raise self._program_missing()
+        return BHyveTimerProgram(
+            {k: v for k, v in self.program_data.items() if k in PROGRAM_UPDATE_KEYS}
+        )
+
     @bhyve_command
     async def _update_program(self, *, enabled: bool) -> None:
         """Update a non-smart program via the API."""
-        program = BHyveTimerProgram(
-            {k: v for k, v in self.program_data.items() if k in PROGRAM_UPDATE_KEYS}
-        )
+        program = self._program_to_send()
         program["enabled"] = enabled
         await self.coordinator.client.update_program(self._program_id, program)
 
@@ -336,9 +355,7 @@ class BHyveProgramSwitch(BHyveCoordinatorEntity, SwitchEntity):
             msg = "At least one of start_times, frequency or budget must be provided"
             raise ServiceValidationError(msg)
 
-        program = BHyveTimerProgram(
-            {k: v for k, v in self.program_data.items() if k in PROGRAM_UPDATE_KEYS}
-        )
+        program = self._program_to_send()
         changed: list[str] = []
         if start_times is not None:
             program["start_times"] = start_times
@@ -360,11 +377,7 @@ class BHyveProgramSwitch(BHyveCoordinatorEntity, SwitchEntity):
         """Begins running a program."""
         program_payload = self.program_data.get("program")
         if not program_payload:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="program_missing",
-                translation_placeholders={"device": self._device_name},
-            )
+            raise self._program_missing()
         await self._send_program_message(program_payload)
 
     async def _send_program_message(self, station_payload: Any) -> None:
