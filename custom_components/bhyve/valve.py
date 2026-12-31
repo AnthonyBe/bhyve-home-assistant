@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import datetime
 import logging
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
@@ -584,7 +583,7 @@ class BHyveZoneValve(BHyveCoordinatorEntity, ValveEntity):
             self._cancel_optimistic_timeout = None
 
     @callback
-    def _async_optimistic_timeout(self, _now: datetime.datetime) -> None:
+    def _async_optimistic_timeout(self, _now: datetime) -> None:
         """Fall back to coordinator state when the cloud never confirmed."""
         self._cancel_optimistic_timeout = None
         self._optimistic_is_closed = None
