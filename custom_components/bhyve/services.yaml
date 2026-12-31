@@ -1,76 +1,150 @@
 enable_rain_delay:
-  description: Enable rain delay for a zone
   fields:
     entity_id:
-      description: Zone
+      required: true
       example: "valve.backyard_zone"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            integration: bhyve
+            domain:
+              - switch
+              - valve
     hours:
-      description: Number of hours of rain delay
+      required: true
       example: 24
+      selector:
+        number:
+          min: 0
+          mode: box
+          unit_of_measurement: "h"
 
 disable_rain_delay:
-  description: Disable rain delay for a zone
   fields:
     entity_id:
-      description: Zone
+      required: true
       example: "valve.backyard_zone"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            integration: bhyve
+            domain:
+              - switch
+              - valve
 
 start_watering:
-  description: Start watering a zone
   fields:
     entity_id:
-      description: Zone
+      required: true
       example: "valve.backyard_zone"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            integration: bhyve
+            domain: valve
     minutes:
-      description: Number of minutes to water the zone
+      required: true
       example: 15
+      selector:
+        number:
+          min: 0
+          max: 1440
+          mode: box
+          unit_of_measurement: "min"
 
 stop_watering:
-  description: Stop watering a zone
   fields:
     entity_id:
-      description: Zone
+      required: true
       example: "valve.backyard_zone"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            integration: bhyve
+            domain: valve
 
 set_manual_preset_runtime:
-  description: Set the manual preset runtime for a device entity
   fields:
     entity_id:
-      description: Zone
+      required: true
       example: "valve.backyard_zone"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            integration: bhyve
+            domain: valve
     minutes:
-      description: Number of minutes to set the preset runtime
+      required: true
       example: 15
+      selector:
+        number:
+          min: 0
+          max: 1440
+          mode: box
+          unit_of_measurement: "min"
 
 set_smart_watering_soil_moisture:
-  description: Set the smart watering soil moisture level for a zone
   fields:
     entity_id:
-      description: Zone
+      required: true
       example: "valve.backyard_zone"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            integration: bhyve
+            domain: valve
     percentage:
-      description: Moisture level between 0 - 100 (percent)
+      required: true
       example: 50
+      selector:
+        number:
+          min: 0
+          max: 100
+          mode: box
+          unit_of_measurement: "%"
 
 start_program:
-  description: Begin watering a program
   fields:
     entity_id:
-      description: Program
-      example: "valve.backyard_zone"
+      required: true
+      example: "switch.front_yard_program"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            integration: bhyve
+            domain: switch
 
 update_program:
-  description: Update a program's configuration. Provide at least one of start_times, frequency or budget
   fields:
     entity_id:
-      description: Program switch
+      required: true
       example: "switch.front_yard_program"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            integration: bhyve
+            domain: switch
     start_times:
-      description: List of watering start times in HH:MM format
       example: '["06:00", "18:00"]'
+      selector:
+        object:
     frequency:
-      description: "Frequency configuration. `type` is required (known values: days, interval)"
       example: '{"type": "days", "days": [1, 3, 5], "interval": 1, "interval_hours": 0}'
+      selector:
+        object:
     budget:
-      description: Watering budget as a percentage (0-200). Scales run times up or down
       example: 50
+      selector:
+        number:
+          min: 0
+          max: 200
+          mode: box
+          unit_of_measurement: "%"

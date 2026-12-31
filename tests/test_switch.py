@@ -653,29 +653,6 @@ class TestBHyveProgramSwitch:
 
         mock_coordinator.client.update_program.assert_not_called()
 
-    async def test_setup_registers_update_program_service(
-        self,
-        hass: HomeAssistant,
-        mock_config_entry: ConfigEntry,
-        mock_sprinkler_device: BHyveDevice,
-        mock_coordinator: MagicMock,
-    ) -> None:
-        """Test that async_setup_entry registers the update_program service."""
-        hass.data = {
-            "bhyve": {
-                "test_entry_id": {
-                    "coordinator": mock_coordinator,
-                    "devices": [mock_sprinkler_device],
-                }
-            }
-        }
-
-        assert not hass.services.has_service("bhyve", "update_program")
-
-        await async_setup_entry(hass, mock_config_entry, MagicMock())
-
-        assert hass.services.has_service("bhyve", "update_program")
-
     async def test_update_program_config_rejects_smart_program(
         self,
         mock_sprinkler_device: BHyveDevice,

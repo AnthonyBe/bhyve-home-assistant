@@ -53,8 +53,8 @@
       "description": "Enable rain delay for a zone",
       "fields": {
         "entity_id": {
-          "name": "Zone switch",
-          "description": "The switch to enable rain delay for"
+          "name": "Zone valve or rain delay switch",
+          "description": "The valve or switch to enable rain delay for"
         },
         "hours": {
           "name": "Hours",
@@ -67,8 +67,8 @@
       "description": "Disable rain delay for a zone",
       "fields": {
         "entity_id": {
-          "name": "Zone switch",
-          "description": "The switch to disable rain delay for"
+          "name": "Zone valve or rain delay switch",
+          "description": "The valve or switch to disable rain delay for"
         }
       }
     },
@@ -77,8 +77,8 @@
       "description": "Start watering a zone",
       "fields": {
         "entity_id": {
-          "name": "Zone switch",
-          "description": "The switch to start watering"
+          "name": "Zone valve",
+          "description": "The valve to start watering"
         },
         "minutes": {
           "name": "Minutes",
@@ -91,8 +91,8 @@
       "description": "Stop watering a zone",
       "fields": {
         "entity_id": {
-          "name": "Zone switch",
-          "description": "The switch to stop watering"
+          "name": "Zone valve",
+          "description": "The valve to stop watering"
         }
       }
     },
@@ -101,8 +101,8 @@
       "description": "Set the manual preset runtime for a device entity",
       "fields": {
         "entity_id": {
-          "name": "Zone switch",
-          "description": "The switch to set the manual preset runtime for"
+          "name": "Zone valve",
+          "description": "The valve to set the manual preset runtime for"
         },
         "minutes": {
           "name": "Minutes",
@@ -115,8 +115,8 @@
       "description": "Set the smart watering soil moisture level for a zone",
       "fields": {
         "entity_id": {
-          "name": "Zone switch",
-          "description": "The switch to set the smart watering soil moisture for"
+          "name": "Zone valve",
+          "description": "The valve to set the smart watering soil moisture for"
         },
         "percentage": {
           "name": "Percentage",
@@ -233,6 +233,21 @@
   "exceptions": {
     "command_failed": {
       "message": "Could not send the command to {device}: {error}"
+    },
+    "action_not_supported": {
+      "message": "{entity} does not support {action}"
+    },
+    "entity_not_found": {
+      "message": "{entity} is not a loaded B-hyve valve or switch"
+    },
+    "no_landscape": {
+      "message": "B-hyve has no landscape settings for {zone}, so its soil moisture can't be set"
+    },
+    "program_missing": {
+      "message": "B-hyve no longer returns this program for {device}, so it can't be started or changed"
+    },
+    "smart_watering_off": {
+      "message": "{zone} does not use smart watering, so its soil moisture can't be set"
     }
   }
 }

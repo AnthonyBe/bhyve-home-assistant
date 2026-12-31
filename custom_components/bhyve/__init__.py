@@ -1,7 +1,7 @@
 """Support for Orbit BHyve irrigation devices."""
 
 import logging
-from collections.abc import Awaitable, Callable, Coroutine, Iterable
+from collections.abc import Awaitable, Callable, Coroutine
 from functools import wraps
 from typing import Any, Concatenate
 
@@ -20,9 +20,11 @@ from homeassistant.exceptions import (
     ConfigEntryNotReady,
     HomeAssistantError,
 )
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from custom_components.bhyve.pybhyve.typings import BHyveDevice
@@ -38,6 +40,7 @@ from .const import (
 from .coordinator import BHyveDataUpdateCoordinator
 from .pybhyve import BHyveClient
 from .pybhyve.errors import AuthenticationError, BHyveError
+from .services import async_setup_services
 from .util import filter_configured_devices
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,6 +58,14 @@ PLATFORMS: list[Platform] = [
     Platform.SWITCH,
     Platform.VALVE,
 ]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
+    """Set up the actions, which exist even when no account is loaded."""
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -291,19 +302,3 @@ def bhyve_command[EntityT: BHyveCoordinatorEntity, **P](
             ) from err
 
     return wrapper
-
-
-async def async_run_each(commands: Iterable[Awaitable[None]]) -> None:
-    """
-    Await every command, then raise the first HomeAssistantError.
-
-    A service called on several entities still reaches the rest when one fails.
-    """
-    errors: list[HomeAssistantError] = []
-    for command in commands:
-        try:
-            await command
-        except HomeAssistantError as err:
-            errors.append(err)
-    if errors:
-        raise errors[0]
