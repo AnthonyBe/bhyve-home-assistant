@@ -33,6 +33,6 @@ The last version from sebr/bhyve-home-assistant that this one is based on. If yo
 - Logging in works with the renamed login token that Orbit now sends, and an expired login is renewed by itself instead of asking you to sign in again
 - A command that can't be sent, for example while B-hyve is disconnected, now fails with an error. It used to be dropped with only a warning in the log, so an automation carried on as if it had worked
 - The state and mode are right after watering. They could show "off" for up to five minutes
-- A program deleted in the B-hyve app also removes its switch, once Home Assistant hears of it or restarts
+- A program deleted in the B-hyve app also removes its switch, straight away or at the next restart. If you delete a timer's only program while Home Assistant isn't running or connected to B-hyve, its switch stays and you can delete it yourself
 - A rain delay shows the right start time as soon as it is set
 - A connection that has silently died is noticed and replaced
