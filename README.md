@@ -8,9 +8,7 @@ Orbit B-hyve component for [Home Assistant](https://www.home-assistant.io/).
 
 This is a fork of [sebr/bhyve-home-assistant](https://github.com/sebr/bhyve-home-assistant), the version listed in the Marketplace. It adds fixes that haven't reached it yet. If you use that version now, see [Switching from sebr's Version](#switching-from-sebrs-version).
 
-sebr wrote this integration. If it has been useful to you, please consider buying them a coffee:
-
-<a href="https://www.buymeacoffee.com/sebr" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy sebr a coffee"></a>
+<a href="https://www.buymeacoffee.com/AnthonyBe" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/default-orange.png" alt="Buy Me A Coffee" height="28" width="119"></a>
 
 ## Supported Devices
 
@@ -290,3 +288,8 @@ The `frequency` object mirrors the B-Hyve API structure. Known `type` values:
 
 The `budget` is a percentage that scales each zone's run time. `100` means unchanged, `50` halves every run time, `200` doubles it. Valid range is 0&ndash;200.
 
+
+
+## Credits
+
+Based on [sebr/bhyve-home-assistant](https://github.com/sebr/bhyve-home-assistant), written by [Seb Ruiz](https://github.com/sebr) and its contributors.
