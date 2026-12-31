@@ -288,8 +288,6 @@ The `frequency` object mirrors the B-Hyve API structure. Known `type` values:
 
 The `budget` is a percentage that scales each zone's run time. `100` means unchanged, `50` halves every run time, `200` doubles it. Valid range is 0&ndash;200.
 
-
-
 ## Credits
 
 Based on [sebr/bhyve-home-assistant](https://github.com/sebr/bhyve-home-assistant), written by [Seb Ruiz](https://github.com/sebr) and its contributors.
