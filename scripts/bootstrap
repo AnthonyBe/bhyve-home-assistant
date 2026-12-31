@@ -29,7 +29,7 @@ if [[ ! -x "${venv}/bin/python" ]]; then
     uv venv "${venv}" --python "${PYTHON_VERSION}"
 fi
 
-uv pip install --python "${venv}/bin/python" --requirement requirements.txt
+PYTHON="${venv}/bin/python" scripts/install uv pip install --python "${venv}/bin/python"
 
 # Install what the integrations in config/configuration.yaml need, so that
 # scripts/develop can boot with --skip-pip instead of resolving them each start.
