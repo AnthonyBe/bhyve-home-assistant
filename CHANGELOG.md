@@ -2,9 +2,9 @@
 
 This version is a fork of [sebr/bhyve-home-assistant](https://github.com/sebr/bhyve-home-assistant). Its earlier changes are in [sebr's release notes](https://github.com/sebr/bhyve-home-assistant/releases).
 
-## Unreleased
+## 4.2.0-beta1
 
-- Help links, bug reports and the install guide now point to this fork, with steps for switching from sebr's version
+- Help links, bug reports and the install guide now point to this fork, with steps for switching from sebr's version. Switching in the Marketplace means signing in and choosing your devices again
 - B-hyve's actions now fail with a clear error when they can't do what was asked: an entity that isn't found or doesn't support the action, a zone without smart watering or landscape settings, or a program B-hyve no longer returns. Except for `update_program`, these were only logged or ignored. An automation stops at such an error unless the step has `continue_on_error: true`, so check any that relied on it
 - Turning a program on or off, or changing it, fails when B-hyve no longer returns the program. It used to send B-hyve only the changed setting
 - A valve notices smart watering being turned on or off in the B-hyve app without a restart
@@ -28,4 +28,11 @@ This version is a fork of [sebr/bhyve-home-assistant](https://github.com/sebr/bh
 
 ## 4.1.4-beta1
 
-- The last version from sebr/bhyve-home-assistant that this one is based on
+The last version from sebr/bhyve-home-assistant that this one is based on. If you come from 4.1.3, you get these changes of sebr's too:
+
+- Logging in works with the renamed login token that Orbit now sends, and an expired login is renewed by itself instead of asking you to sign in again
+- A command that can't be sent, for example while B-hyve is disconnected, now fails with an error. It used to be dropped with only a warning in the log, so an automation carried on as if it had worked
+- The state and mode are right after watering. They could show "off" for up to five minutes
+- A program deleted in the B-hyve app also removes its switch, straight away or at the next restart. If you delete a timer's only program while Home Assistant isn't running or connected to B-hyve, its switch stays and you can delete it yourself
+- A rain delay shows the right start time as soon as it is set
+- A connection that has silently died is noticed and replaced
