@@ -1,11 +1,16 @@
 <!-- markdownlint-disable no-inline-html -->
-# bhyve-home-assistant
+# Orbit B-hyve for Home Assistant
+
+[![Open in the Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=AnthonyBe&repository=bhyve-home-assistant&category=integration)
+[![Add the integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=bhyve)
 
 Orbit B-hyve component for [Home Assistant](https://www.home-assistant.io/).
 
-<!-- If this integration has been useful to you, please consider chipping in and buying me a coffee! -->
+This is a fork of [sebr/bhyve-home-assistant](https://github.com/sebr/bhyve-home-assistant), the version listed in the Marketplace. It adds fixes that haven't reached it yet. If you use that version now, see [Switching from sebr's Version](#switching-from-sebrs-version).
 
-<a href="https://www.buymeacoffee.com/sebr" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee"></a>
+sebr wrote this integration. If it has been useful to you, please consider buying them a coffee:
+
+<a href="https://www.buymeacoffee.com/sebr" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy sebr a coffee"></a>
 
 ## Supported Devices
 
@@ -39,17 +44,16 @@ _Note_: The Wifi hub is required to provide the flood sensors with internet conn
 
 ## Installation
 
-Recommended installation is via the [Home Assistant Community Store (HACS)](https://hacs.xyz/). [![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg)](https://github.com/custom-components/hacs)
+You need Home Assistant 2026.11 or newer.
 
-### 1. Install via HACS
+### 1. Install from the Marketplace
 
-If you do not wish to use HACS, then please download the latest version from the [releases page](https://github.com/sebr/bhyve-home-assistant/releases) and proceed to Step 2.
+1. Connect your GitHub account to the Marketplace, if you haven't. Home Assistant needs it to install an integration from a link and to check it for updates
+2. Go to **Settings > Marketplace**
+3. Use the **Open in the Marketplace** button above, or choose **Add from link** and enter `https://github.com/AnthonyBe/bhyve-home-assistant`
+4. Install **Orbit B-hyve** and restart Home Assistant
 
-1. Navigate to the HACS add-on
-2. Search for the `Orbit BHyve` integration and install it
-3. Restart Home Assistant
-
-<img width="450" alt="Install B-hyve from HACS" src="https://user-images.githubusercontent.com/81972/177079621-a66a8ab3-ceee-44de-b539-4c65ad921640.png">
+To install by hand instead, download the [latest release](https://github.com/AnthonyBe/bhyve-home-assistant/releases), copy `custom_components/bhyve` into your Home Assistant `config/custom_components` folder, and restart.
 
 ### 2. Configure via Home Assistant
 
@@ -64,8 +68,22 @@ If you do not wish to use HACS, then please download the latest version from the
 
 Some common errors in set up include:
 
-- Assuming that installing the integration via HACS is all that is required - it still needs to be configured!
-- Not restarting Home Assistant after installing the integraion via HACS
+- Installing the integration and stopping there. It still needs to be configured!
+- Not restarting Home Assistant after installing the integration
+
+### Switching from sebr's Version
+
+Both versions use the same `bhyve` domain, so only one can be installed. Back up Home Assistant first.
+
+**In the Marketplace**, you set B-hyve up again, because it won't uninstall an integration that is still set up:
+
+1. Note which devices you have selected in the integration's options
+2. Open the version you have, choose **Delete and uninstall**, and restart Home Assistant. This deletes the B-hyve setup with its devices and entities
+3. Install this version, restart again, and set up B-hyve with the same account and devices
+
+Home Assistant keeps removed devices and entities for 30 days and restores them when you add the same ones, so entity IDs, areas, names and history should carry over. Afterwards, check your automations and dashboards.
+
+**If you copied the files in by hand**, replace them with this version's and restart. Your setup stays.
 
 ## Sensor Entities
 

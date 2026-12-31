@@ -4,6 +4,7 @@ This version is a fork of [sebr/bhyve-home-assistant](https://github.com/sebr/bh
 
 ## Unreleased
 
+- Help links, bug reports and the install guide now point to this fork, with steps for switching from sebr's version
 - B-hyve's actions now fail with a clear error when they can't do what was asked: an entity that isn't found or doesn't support the action, a zone without smart watering or landscape settings, or a program B-hyve no longer returns. Except for `update_program`, these were only logged or ignored. An automation stops at such an error unless the step has `continue_on_error: true`, so check any that relied on it
 - Turning a program on or off, or changing it, fails when B-hyve no longer returns the program. It used to send B-hyve only the changed setting
 - A valve notices smart watering being turned on or off in the B-hyve app without a restart
