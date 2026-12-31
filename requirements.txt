@@ -1,7 +1,4 @@
-# Home Assistant's own package limits, as its CI uses. Without them, newer
-# packages than this release supports break the test tools
--c https://raw.githubusercontent.com/home-assistant/core/2026.11.0/homeassistant/package_constraints.txt
-
+# Install with scripts/install, which adds Home Assistant's own package limits
 colorlog==6.12.0
 homeassistant==2026.11.0
 pip>=26.3

@@ -10,7 +10,7 @@ This is a Home Assistant custom integration for Orbit B-hyve irrigation devices.
 
 ### Setup
 - `./scripts/setup` - Install dependencies and Claude Code
-- `pip install -r requirements.txt` - Install Python dependencies
+- `./scripts/install` - Install Python dependencies, within Home Assistant's package limits
 
 ### Development
 - `./scripts/bootstrap` - Create `./.venv` with uv (no dev container needed)

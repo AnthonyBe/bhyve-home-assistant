@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+#
+# Install requirements.txt within Home Assistant's own package limits.
+#
+# Usage: scripts/install [install command], by default: python3 -m pip install
+#
+# The limits come from the Home Assistant that the first pass installs, and the
+# second pass applies them, as Core's CI does. Without them, newer packages than
+# this release supports break the test tools. They aren't linked from
+# requirements.txt, because Dependabot can't read a file from a web address.
+
+set -eo pipefail
+
+cd "$(dirname "$0")/.."
+source scripts/_venv
+
+PYTHON="${PYTHON:-python3}"
+install=("$@")
+if [[ ${#install[@]} -eq 0 ]]; then
+    install=("${PYTHON}" -m pip install)
+fi
+
+"${install[@]}" -r requirements.txt
+# A relative path, because uv cuts the path at a space
+limits="$("${PYTHON}" - <<'PY'
+import importlib.util
+import os
+
+package = os.path.dirname(importlib.util.find_spec("homeassistant").origin)
+print(os.path.relpath(os.path.join(package, "package_constraints.txt")))
+PY
+)"
+"${install[@]}" -r requirements.txt -c "${limits}"
