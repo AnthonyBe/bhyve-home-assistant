@@ -6,8 +6,9 @@ import sysconfig
 from typing import TYPE_CHECKING
 
 import pytest
+from awesomeversion import AwesomeVersion
 
-from scripts.check import CHECKS, run
+from scripts.check import CHECKS, VERSION, run
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -44,3 +45,25 @@ def test_zizmor_is_found(folders: dict[str, Path], name: str) -> None:
     program.chmod(0o755)
 
     assert run(CHECKS["Workflow security"]) == (True, "found")
+
+
+@pytest.mark.parametrize(
+    ("installed", "version", "allowed"),
+    [
+        ("4.2.0-beta1", "4.2.0-beta2", True),
+        ("4.2.0-beta1", "4.2.0b2", False),
+        ("4.2.0-beta1", "4.2.0", True),
+        ("4.2.0", "4.2.1b1", True),
+        ("4.2.0", "4.3.0b1", True),
+        ("4.3.0b9", "4.3.0b10", True),
+        ("4.3.0b10", "4.3.0", True),
+    ],
+)
+def test_allowed_versions_are_offered_as_updates(
+    installed: str,
+    version: str,
+    allowed: bool,  # noqa: FBT001
+) -> None:
+    """Home Assistant only offers what it sees as newer."""
+    assert bool(VERSION.fullmatch(version)) is allowed
+    assert (AwesomeVersion(version) > installed) is allowed

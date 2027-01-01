@@ -20,6 +20,14 @@ PACKAGE = "custom_components/bhyve"
 # Below the 95% that Home Assistant asks for. Raise it as tests are added, and
 # never lower it to make a change pass
 MIN_COVERAGE = 88
+# 4.3.0, or 4.3.0b1 for a beta, like Home Assistant's own. It is also the tag.
+# Betas of 4.2.0 keep the old form, as Home Assistant doesn't see 4.2.0b2 as newer
+# than 4.2.0-beta1. Remove both special cases once 4.2.0 is out
+NUMBER = "(0|[1-9][0-9]*)"
+VERSION = re.compile(
+    r"4\.2\.0-beta[1-9][0-9]*|(?!4\.2\.0b)"
+    rf"{NUMBER}\.{NUMBER}\.{NUMBER}(b[1-9][0-9]*)?"
+)
 CHECKS = {
     "Ruff lint": ["ruff", "check", "."],
     "Ruff format": ["ruff", "format", "--check", "."],
@@ -42,18 +50,27 @@ CHECKS = {
 }
 
 
+def read_version() -> str:
+    """Return the version in the manifest, which Home Assistant goes by."""
+    manifest = json.loads((ROOT / PACKAGE / "manifest.json").read_text("utf-8"))
+    return str(manifest["version"])
+
+
 def check_versions() -> tuple[bool, str]:
     """Check the manifest and the newest changelog release agree."""
-    manifest = json.loads((ROOT / PACKAGE / "manifest.json").read_text("utf-8"))
+    version = read_version()
+    if not VERSION.fullmatch(version):
+        expected = "4.3.0, or 4.3.0b1 for a beta (4.2.0-beta2 for one of 4.2.0)"
+        return False, f"{version} should look like {expected}"
     released = re.search(
-        r"^## (\d\S*)", (ROOT / "CHANGELOG.md").read_text("utf-8"), re.MULTILINE
+        r"^## (\d.*?)\s*$", (ROOT / "CHANGELOG.md").read_text("utf-8"), re.MULTILINE
     )
     versions = {
-        "manifest.json": manifest["version"],
+        "manifest.json": version,
         "CHANGELOG.md": released.group(1) if released else "none",
     }
     if len(set(versions.values())) == 1:
-        return True, f"{manifest['version']} everywhere"
+        return True, f"{version} everywhere"
     return False, ", ".join(f"{name} {version}" for name, version in versions.items())
 
 
