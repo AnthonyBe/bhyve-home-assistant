@@ -7,9 +7,12 @@ Usage: python scripts/check.py
 """
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,6 +28,15 @@ CHECKS = {
         "--cov=custom_components.bhyve",
         "--cov-report=term-missing",
         f"--cov-fail-under={MIN_COVERAGE}",
+    ],
+    # Offline, so that a token in the environment doesn't change the result
+    "Workflow security": [
+        "zizmor",
+        "--offline",
+        "--strict-collection",
+        "--no-progress",
+        "--color=never",
+        ".github",
     ],
 }
 
@@ -47,8 +59,19 @@ def check_versions() -> tuple[bool, str]:
 def run(command: list[str]) -> tuple[bool, str]:
     """Run a check, echo its output and return its result and last line."""
     print(f"\n$ {' '.join(command)}", flush=True)
+    if command[0] == "zizmor":
+        # A program, not a module that Python can run. pip puts it in the user's own
+        # folder when it can't write to Python's, as in the dev container
+        user = sysconfig.get_preferred_scheme("user")
+        folders = sysconfig.get_path("scripts"), sysconfig.get_path("scripts", user)
+        path = shutil.which("zizmor", path=os.pathsep.join(folders))
+        if not path:
+            return False, "not installed: run scripts/bootstrap, or scripts/install"
+        program = [path]
+    else:
+        program = [sys.executable, "-m", command[0]]
     result = subprocess.run(
-        [sys.executable, "-m", *command],
+        [*program, *command[1:]],
         cwd=ROOT,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
