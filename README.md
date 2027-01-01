@@ -79,6 +79,8 @@ Some versions are published as a beta first, to try them on real devices. To get
 
 The normal release that follows replaces the beta. To leave earlier, clear **Include pre-releases** and restore the backup, which also undoes your other changes since then.
 
+If you copied the files in by hand, Home Assistant shows no updates. Download the beta from the [releases](https://github.com/AnthonyBe/bhyve-home-assistant/releases) and replace the files instead.
+
 There is no normal release yet. Until 4.2.0 is out, the Marketplace installs the newest code from `main` and offers each change to it as an update, unless you include pre-releases.
 
 ### Switching from sebr's Version
