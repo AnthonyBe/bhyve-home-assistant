@@ -35,7 +35,7 @@ Run `scripts/lint`, then `python scripts/check.py`, before opening a pull reques
 | Same version in the manifest and changelog | `scripts/check.py` |
 | Works on the pinned and newest Home Assistant, betas included | CI: both test jobs, on every pull request and weekly |
 | Valid manifest, translations and store metadata | CI: hassfest and HACS validation |
-| Workflows with limited access, actions pinned to a commit and no values pasted into scripts | pytest: `tests/test_workflows.py` |
+| Workflows with limited access, actions pinned to a commit, no values pasted into scripts, and no Git credentials kept by a job that doesn't push | `scripts/check.py`: zizmor; pytest: `tests/test_workflows.py` |
 | Complete pull request title and description | CI: `scripts/check_pr.py` |
 | Everything CI can't prove | The template's checklists, and both reviews |
 
