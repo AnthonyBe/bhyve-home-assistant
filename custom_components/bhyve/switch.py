@@ -92,7 +92,7 @@ async def async_setup_entry(
     coordinator = entry.runtime_data.coordinator
     devices = entry.runtime_data.devices
 
-    switches = []
+    switches: list[SwitchEntity] = []
     device_by_id = {}
 
     # Create rain delay switches for sprinkler devices
@@ -281,7 +281,10 @@ class BHyveProgramSwitch(BHyveCoordinatorEntity, SwitchEntity):
     @property
     def program_data(self) -> dict[str, Any]:
         """Get program data from coordinator."""
-        return self.coordinator.data.get("programs", {}).get(self._program_id, {})
+        program: dict[str, Any] = self.coordinator.data.get("programs", {}).get(
+            self._program_id, {}
+        )
+        return program
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -342,7 +345,7 @@ class BHyveProgramSwitch(BHyveCoordinatorEntity, SwitchEntity):
     async def async_update_program_config(
         self,
         start_times: list[str] | None = None,
-        frequency: dict | None = None,
+        frequency: dict[str, Any] | None = None,
         budget: int | None = None,
     ) -> None:
         """Update configurable fields on a non-smart program."""
@@ -401,7 +404,7 @@ class BHyveSmartWateringSwitch(BHyveCoordinatorEntity, SwitchEntity):
         self,
         coordinator: BHyveDataUpdateCoordinator,
         device: BHyveDevice,
-        zone: dict,
+        zone: dict[str, Any],
         description: BHyveSwitchEntityDescription,
     ) -> None:
         """Initialize the switch."""

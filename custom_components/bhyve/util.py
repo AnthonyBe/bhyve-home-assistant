@@ -1,23 +1,25 @@
 """Utility functions for the BHyve integration."""
 
 from datetime import datetime
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.util import dt
 
 from .const import CONF_DEVICES, DEVICE_BRIDGE
+from .pybhyve.typings import BHyveDevice
 
 # Orbit returns ~2106-02-07 (epoch max) as a sentinel for "nothing scheduled".
 # Treat any timestamp from this year on as that sentinel.
 _NEXT_WATERING_SENTINEL_YEAR = 2100
 
 
-def rain_delay_active(status: dict) -> bool:
+def rain_delay_active(status: dict[str, Any]) -> bool:
     """Return True when the device status has a rain delay in force."""
     return (status.get("rain_delay") or 0) > 0
 
 
-def next_watering_time(status: dict) -> datetime | None:
+def next_watering_time(status: dict[str, Any]) -> datetime | None:
     """
     Return the device's next watering time, or None when it is known to be wrong.
 
@@ -52,7 +54,9 @@ def orbit_timestamp_now() -> str:
     return dt.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def filter_configured_devices(entry: ConfigEntry, all_devices: list) -> list:
+def filter_configured_devices(
+    entry: ConfigEntry, all_devices: list[BHyveDevice]
+) -> list[BHyveDevice]:
     """
     Filter the device list to those that are enabled in options.
 

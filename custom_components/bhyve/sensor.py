@@ -25,6 +25,7 @@ from .const import (
 from .util import next_watering_time, orbit_time_to_local_time
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from datetime import datetime
 
     from homeassistant.core import HomeAssistant
@@ -47,7 +48,7 @@ ATTR_START_TIME = "start_time"
 ATTR_STATUS = "status"
 
 
-def _parse_battery_level(battery_data: dict) -> int:
+def _parse_battery_level(battery_data: dict[str, Any]) -> int:
     """
     Parse battery level data and return as percentage.
 
@@ -82,14 +83,14 @@ class BHyveSensorEntityDescription(SensorEntityDescription):
 
     unique_id_suffix: str
     name: str = ""
-    # Callable that takes device_data and returns value
-    value_fn: Any = None
-    # Callable that takes device_data and returns attributes
-    attributes_fn: Any = None
-    # Callable that takes device_data and native_value, returns icon
-    icon_fn: Any = None
-    # Callable that takes device_data and native_value, returns bool
-    available_fn: Any = None
+    # Takes device_data
+    value_fn: Callable[[dict[str, Any]], datetime | float | str | None] | None = None
+    # Takes device_data
+    attributes_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    # Takes device_data and native_value
+    icon_fn: Callable[[dict[str, Any], Any], str | None] | None = None
+    # Takes device_data and native_value
+    available_fn: Callable[[dict[str, Any], Any], bool] | None = None
 
 
 SENSOR_TYPES_SPRINKLER: tuple[BHyveSensorEntityDescription, ...] = (
@@ -190,7 +191,7 @@ async def async_setup_entry(
     coordinator = entry.runtime_data.coordinator
     devices = entry.runtime_data.devices
 
-    sensors = []
+    sensors: list[SensorEntity] = []
 
     for device in devices:
         if device.get("type") == DEVICE_SPRINKLER:
@@ -360,7 +361,7 @@ class BHyveZoneHistorySensor(BHyveCoordinatorEntity, SensorEntity):
         self,
         coordinator: BHyveDataUpdateCoordinator,
         device: BHyveDevice,
-        zone: dict,
+        zone: dict[str, Any],
         zone_name: str,
         description: SensorEntityDescription,
     ) -> None:
@@ -411,7 +412,7 @@ class BHyveZoneHistorySensor(BHyveCoordinatorEntity, SensorEntity):
             ATTR_START_TIME: latest.get(ATTR_START_TIME),
         }
 
-    def _get_latest_irrigation(self) -> dict | None:
+    def _get_latest_irrigation(self) -> dict[str, Any] | None:
         """
         Return the irrigation entry with the greatest start_time for this zone.
 
@@ -419,7 +420,7 @@ class BHyveZoneHistorySensor(BHyveCoordinatorEntity, SensorEntity):
         consumption. Ordering is derived from start_time rather than array
         position so we don't depend on how the upstream API sorts entries.
         """
-        latest: dict | None = None
+        latest: dict[str, Any] | None = None
         latest_start: str | None = None
         for history_item in self._get_device_history():
             for irrigation in history_item.get(ATTR_IRRIGATION, []):
@@ -433,10 +434,11 @@ class BHyveZoneHistorySensor(BHyveCoordinatorEntity, SensorEntity):
                     latest = irrigation
         return latest
 
-    def _get_device_history(self) -> list:
+    def _get_device_history(self) -> list[dict[str, Any]]:
         """Get device history from coordinator."""
-        return (
+        history: list[dict[str, Any]] = (
             self.coordinator.data.get("devices", {})
             .get(self._device_id, {})
             .get("history", [])
         )
+        return history

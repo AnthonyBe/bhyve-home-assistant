@@ -5,7 +5,7 @@ import logging
 import re
 import time
 from asyncio import AbstractEventLoop, ensure_future
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from http import HTTPStatus
 from typing import Any
 
@@ -57,10 +57,10 @@ class BHyveClient:
         self._session = session
 
         self._devices: list[BHyveDevice] = []
-        self._last_poll_devices = 0
+        self._last_poll_devices: float = 0
 
         self._timer_programs: list[BHyveTimerProgram] = []
-        self._last_poll_programs = 0
+        self._last_poll_programs: float = 0
 
         self._device_histories: dict[str, Any] = {}
         self._last_poll_device_histories: dict[str, float] = {}
@@ -73,9 +73,9 @@ class BHyveClient:
         self,
         method: str,
         endpoint: str,
-        params: dict | None = None,
-        json: dict | None = None,
-    ) -> list:
+        params: dict[str, Any] | None = None,
+        json: dict[str, Any] | None = None,
+    ) -> Any:
         """
         Make a request against the API.
 
@@ -106,9 +106,9 @@ class BHyveClient:
         self,
         method: str,
         endpoint: str,
-        params: dict | None = None,
-        json: dict | None = None,
-    ) -> list:
+        params: dict[str, Any] | None = None,
+        json: dict[str, Any] | None = None,
+    ) -> Any:
         """Send one request against the API."""
         url: str = f"{API_HOST}{endpoint}"
 
@@ -166,7 +166,7 @@ class BHyveClient:
         elif now - self._last_poll_devices < API_POLL_PERIOD:
             return
 
-        self._devices: list[BHyveDevice] = await self._request(
+        self._devices = await self._request(
             "get", DEVICES_PATH, params={"t": str(time.time())}
         )
 
@@ -179,7 +179,7 @@ class BHyveClient:
         elif now - self._last_poll_programs < API_POLL_PERIOD:
             return
 
-        self._timer_programs: list[BHyveTimerProgram] = await self._request(
+        self._timer_programs = await self._request(
             "get", TIMER_PROGRAMS_PATH, params={"t": str(time.time())}
         )
         self._last_poll_programs = now
@@ -237,7 +237,9 @@ class BHyveClient:
             self._landscapes[device_id] = device_landscapes or []
             self._last_poll_landscapes[device_id] = now
 
-    async def _async_ws_handler(self, async_callback: Callable, data: Any) -> None:
+    async def _async_ws_handler(
+        self, async_callback: Callable[[Any], Awaitable[None]], data: Any
+    ) -> None:
         """Process incoming websocket message."""
         ensure_future(async_callback(data))  # noqa: RUF006
 
@@ -293,7 +295,9 @@ class BHyveClient:
             # Used the next time the websocket (re)connects.
             self._websocket.token = token
 
-    def listen(self, loop: AbstractEventLoop, async_callback: Callable) -> None:
+    def listen(
+        self, loop: AbstractEventLoop, async_callback: Callable[[Any], Awaitable[None]]
+    ) -> None:
         """Start listening to the Orbit event stream."""
         if self._token is None:
             msg = "Client is not logged in"
@@ -308,7 +312,7 @@ class BHyveClient:
         )
         self._websocket.start()
 
-    async def stop(self, *args, **kwargs) -> None:  # noqa: ANN002, ANN003, ARG002
+    async def stop(self, *args: Any, **kwargs: Any) -> None:  # noqa: ARG002
         """Stop the websocket."""
         if self._websocket is not None:
             await self._websocket.stop()
@@ -337,13 +341,13 @@ class BHyveClient:
 
     async def get_device_history(
         self, device_id: str, *, force_update: bool = False
-    ) -> dict | None:
+    ) -> list[dict[str, Any]] | None:
         """Get device watering history by id."""
         await self._refresh_device_history(device_id, force_update=force_update)
         return self._device_histories.get(device_id)
 
     async def get_landscape(
-        self, device_id: str, zone_id: str, *, force_update: bool = False
+        self, device_id: str, zone_id: int | str, *, force_update: bool = False
     ) -> BHyveZoneLandscape | None:
         """Get landscape by zone id."""
         await self._refresh_landscapes(device_id, force_update=force_update)
@@ -365,7 +369,7 @@ class BHyveClient:
         json = {"sprinkler_timer_program": program}
         await self._request("put", path, json=json)
 
-    async def update_device(self, device: dict) -> None:
+    async def update_device(self, device: dict[str, Any]) -> None:
         """Update device settings."""
         device_id = device.get("id")
         path = f"{DEVICES_PATH}/{device_id}"

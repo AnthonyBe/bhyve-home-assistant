@@ -7,8 +7,8 @@ import re
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
+import probatio as vol
 import pytest
-import voluptuous as vol
 import yaml
 from homeassistant.auth.const import GROUP_ID_READ_ONLY
 from homeassistant.core import Context

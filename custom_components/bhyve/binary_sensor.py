@@ -15,6 +15,8 @@ from . import BHyveCoordinatorEntity
 from .const import DEVICE_BRIDGE, DEVICE_FLOOD, DEVICE_SPRINKLER
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -30,10 +32,10 @@ class BHyveBinarySensorEntityDescription(BinarySensorEntityDescription):
     name: str = ""
     # Device types this sensor applies to (e.g., DEVICE_FLOOD, DEVICE_SPRINKLER)
     device_types: tuple[str, ...] = ()
-    # Callable that takes device_data and returns bool
-    value_fn: Any = None
-    # Callable that takes device_data and returns attributes
-    attributes_fn: Any = None
+    # Takes device_data
+    value_fn: Callable[[dict[str, Any]], bool] | None = None
+    # Takes device_data
+    attributes_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
 
 BINARY_SENSOR_TYPES: tuple[BHyveBinarySensorEntityDescription, ...] = (

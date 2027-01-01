@@ -154,7 +154,8 @@ class BHyveZoneValve(BHyveCoordinatorEntity, ValveEntity):
         super().__init__(coordinator, device)
 
         self._zone: BHyveZone = zone
-        self._zone_id: str = zone.get("station", "")
+        # Orbit sends a number. The empty text is for a zone without one
+        self._zone_id: int | str = zone.get("station", "")
 
         self._attr_unique_id = (
             f"{self._mac_address}:{self._device_id}:{self._zone_id}:valve"
@@ -176,16 +177,18 @@ class BHyveZoneValve(BHyveCoordinatorEntity, ValveEntity):
         entity) so a `set_manual_preset_runtime` websocket echo or a poll
         refresh is reflected without re-creating the entity.
         """
-        return self.device_data.get(
+        runtime: int = self.device_data.get(
             "manual_preset_runtime_sec", DEFAULT_MANUAL_RUNTIME.seconds
         )
+        return runtime
 
     @property
     def _smart_watering_enabled(self) -> bool:
         """Return if the zone uses smart watering now, which the app can change."""
         zones = self.device_data.get("zones", [])
         zone = next((z for z in zones if z.get("station") == self._zone_id), self._zone)
-        return zone.get("smart_watering_enabled", False)
+        enabled: bool = zone.get("smart_watering_enabled", False)
+        return enabled
 
     @property
     def is_closed(self) -> bool:
@@ -421,7 +424,7 @@ class BHyveZoneValve(BHyveCoordinatorEntity, ValveEntity):
     @bhyve_command
     async def stop_watering(self) -> None:
         """Close the valve and stops watering."""
-        station_payload = []
+        station_payload: list[dict[str, Any]] = []
         await self._send_optimistic_station_message(station_payload, is_closed=True)
 
     async def _send_optimistic_station_message(
