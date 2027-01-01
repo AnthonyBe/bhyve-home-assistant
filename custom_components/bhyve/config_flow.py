@@ -6,7 +6,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 import homeassistant.helpers.config_validation as cv
-import voluptuous as vol
+import probatio as vol
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigEntryState,
@@ -56,6 +56,7 @@ class BHyveConfigFlow(ConfigFlow, domain=DOMAIN):
         except Exception:  # pylint: disable=broad-except
             _LOGGER.exception("BHyve login failed with an unexpected error")
             return {"base": "cannot_connect"}
+        return None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

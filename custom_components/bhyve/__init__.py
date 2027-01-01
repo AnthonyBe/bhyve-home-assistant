@@ -125,7 +125,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BHyveConfigEntry) -> boo
     )
 
     # WebSocket callback routes to coordinator
-    async def async_update_callback(data: dict) -> None:
+    async def async_update_callback(data: dict[str, Any]) -> None:
         event = data.get("event")
 
         # Route to coordinator - coordinator handles all entity updates
@@ -235,16 +235,18 @@ class BHyveCoordinatorEntity(CoordinatorEntity[BHyveDataUpdateCoordinator]):
     @property
     def device_data(self) -> dict[str, Any]:
         """Get device data from coordinator."""
-        return (
+        device: dict[str, Any] = (
             self.coordinator.data.get("devices", {})
             .get(self._device_id, {})
             .get("device", {})
         )
+        return device
 
     @property
     def available(self) -> bool:
         """Entity available when device connected."""
-        return self.device_data.get("is_connected", False)
+        connected: bool = self.device_data.get("is_connected", False)
+        return connected
 
 
 def bhyve_command[EntityT: BHyveCoordinatorEntity, **P](
@@ -258,7 +260,7 @@ def bhyve_command[EntityT: BHyveCoordinatorEntity, **P](
     """
 
     @wraps(func)
-    async def wrapper(self: EntityT, *args: P.args, **kwargs: P.kwargs) -> None:
+    async def wrapper(self: EntityT, /, *args: P.args, **kwargs: P.kwargs) -> None:
         try:
             await func(self, *args, **kwargs)
         except BHyveError as err:

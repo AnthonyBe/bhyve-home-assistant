@@ -203,7 +203,7 @@ class BHyveDataUpdateCoordinator(DataUpdateCoordinator):
         # Fetch all zone landscapes in parallel
         async def fetch_zone_landscape(
             zone: dict[str, Any],
-        ) -> tuple[str | None, dict | None]:
+        ) -> tuple[str | None, dict[str, Any] | None]:
             """Fetch landscape for a single zone."""
             zone_id = zone.get("station")
             if not zone_id:

@@ -29,6 +29,7 @@ Run `scripts/lint`, then `python scripts/check.py`, before opening a pull reques
 | Standard | Enforced by |
 |---|---|
 | Lint and formatting | `scripts/check.py`: ruff |
+| Strict typing | `scripts/check.py`: `mypy --strict` |
 | Tests pass, and coverage doesn't drop below the minimum | `scripts/check.py`: pytest |
 | No warnings from our code, and no deprecated or blocking use reported by Home Assistant | `pytest.ini`, `tests/conftest.py`, `tests/test_deprecations.py` |
 | Home Assistant web session, native sensor properties, network access only in the client | pytest: `tests/test_standards.py` |

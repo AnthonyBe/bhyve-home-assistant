@@ -84,7 +84,7 @@ class BHyveSelectEntity(BHyveCoordinatorEntity, SelectEntity):
     @property
     def current_option(self) -> str | None:
         """Return the current selected option."""
-        mode = self.device_data.get("status", {}).get("run_mode")
+        mode: str | None = self.device_data.get("status", {}).get("run_mode")
         if mode in self.options:
             return mode
         # During a watering run_mode is "manual"; show the mode it will return to.

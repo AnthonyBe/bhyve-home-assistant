@@ -23,6 +23,7 @@ MIN_COVERAGE = 88
 CHECKS = {
     "Ruff lint": ["ruff", "check", "."],
     "Ruff format": ["ruff", "format", "--check", "."],
+    "Mypy strict": ["mypy", "--strict", "--explicit-package-bases", PACKAGE],
     "Pytest": [
         "pytest",
         "--cov=custom_components.bhyve",

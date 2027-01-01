@@ -3,7 +3,7 @@
 import json
 import logging
 from asyncio import AbstractEventLoop, TimerHandle, ensure_future
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from math import ceil
 from typing import Any
 
@@ -53,7 +53,7 @@ class OrbitWebsocket:
         loop: AbstractEventLoop,
         session: aiohttp.ClientSession,
         url: str,
-        async_callback: Callable,
+        async_callback: Callable[[Any], Awaitable[None]],
     ) -> None:
         """Create resources for websocket communication."""
         # Public so the client can hand over a refreshed session token.
@@ -61,10 +61,10 @@ class OrbitWebsocket:
         self._loop = loop
         self._session: aiohttp.ClientSession = session
         self._url: str = url
-        self._async_callback: Callable = async_callback
+        self._async_callback = async_callback
         self._state: str = STATE_STOPPED
 
-        self._heartbeat_cb = None
+        self._heartbeat_cb: TimerHandle | None = None
         self._heartbeat: int = 25
         self._ws: ClientWebSocketResponse | None = None
         self._closing: bool = False
