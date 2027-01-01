@@ -2,7 +2,7 @@
 
 This version is a fork of [sebr/bhyve-home-assistant](https://github.com/sebr/bhyve-home-assistant). Its earlier changes are in [sebr's release notes](https://github.com/sebr/bhyve-home-assistant/releases).
 
-## 4.2.0-beta1
+## 4.2.0-beta2
 
 - Help links, bug reports and the install guide now point to this fork, with steps for switching from sebr's version. Switching in the Marketplace means signing in and choosing your devices again
 - B-hyve's actions now fail with a clear error when they can't do what was asked: an entity that isn't found or doesn't support the action, a zone without smart watering or landscape settings, or a program B-hyve no longer returns. Except for `update_program`, these were only logged or ignored. An automation stops at such an error unless the step has `continue_on_error: true`, so check any that relied on it
