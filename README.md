@@ -69,6 +69,18 @@ Some common errors in set up include:
 - Installing the integration and stopping there. It still needs to be configured!
 - Not restarting Home Assistant after installing the integration
 
+### Betas
+
+Some versions are published as a beta first, to try them on real devices. To get them, once you have installed the integration:
+
+1. Back up Home Assistant
+2. Open **Orbit B-hyve** in the Marketplace and select **Include pre-releases** in the ⋮ menu. The beta then shows up under **Settings > Updates**, but only while it is newer than the latest normal release
+3. Install it and restart Home Assistant
+
+The normal release that follows replaces the beta. To leave earlier, clear **Include pre-releases** and restore the backup, which also undoes your other changes since then.
+
+There is no normal release yet. Until 4.2.0 is out, the Marketplace installs the newest code from `main` and offers each change to it as an update, unless you include pre-releases.
+
 ### Switching from sebr's Version
 
 Both versions use the same `bhyve` domain, so only one can be installed. Back up Home Assistant first.
