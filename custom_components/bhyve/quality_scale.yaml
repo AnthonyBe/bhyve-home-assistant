@@ -48,7 +48,7 @@ rules:
     comment: Choosing the devices in the options is not described.
   docs-installation-parameters:
     status: todo
-    comment: The account and devices asked for are not described.
+    comment: The step where you choose the devices is not described.
   entity-unavailable:
     status: todo
     comment: Entities keep their last state while B-hyve cannot be reached.
