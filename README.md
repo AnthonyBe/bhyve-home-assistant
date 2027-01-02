@@ -44,6 +44,8 @@ _Note_: The Wifi hub is required to provide the flood sensors with internet conn
 
 You need Home Assistant 2026.11 or newer.
 
+You also need a B-hyve account, with your devices already set up in the B-hyve app. You sign in to Home Assistant's B-hyve setup with the same email and password.
+
 ### 1. Install from the Marketplace
 
 1. Connect your GitHub account to the Marketplace, if you haven't. Home Assistant needs it to install an integration from a link and to check it for updates
@@ -313,6 +315,18 @@ The `frequency` object mirrors the B-Hyve API structure. Known `type` values:
 - `interval` with `interval: N` to water every N days
 
 The `budget` is a percentage that scales each zone's run time. `100` means unchanged, `50` halves every run time, `200` doubles it. Valid range is 0&ndash;200.
+
+## Quality
+
+This integration aims for **Platinum**, the highest tier of Home Assistant's [integration quality scale](https://contributors.home-assistant.io/core/quality-scale/). It isn't there yet. Custom integrations aren't given an official tier, so this is our own assessment.
+
+[`quality_scale.yaml`](https://github.com/AnthonyBe/bhyve-home-assistant/blob/main/custom_components/bhyve/quality_scale.yaml) lists every rule as done, still to do, or not applicable, with the reason for any that aren't done.
+
+### What can't be met, and why
+
+We don't know of a rule that this integration can't meet. Its B-hyve client is part of the integration, so it doesn't depend on how someone else builds a library. What is left is work still to do.
+
+Home Assistant doesn't [suggest Marketplace integrations](https://contributors.home-assistant.io/blog/2026/12/01/new-integrations-go-to-the-marketplace/) for devices it finds on your network, as it does for the ones it ships. This integration doesn't discover the Wi-Fi hub yet either. That could be added, so `discovery` can be met, but it would only work once the integration is installed.
 
 ## Credits
 
