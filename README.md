@@ -320,6 +320,10 @@ This integration aims for **Platinum**, the highest tier of Home Assistant's [in
 
 [`quality_scale.yaml`](https://github.com/AnthonyBe/bhyve-home-assistant/blob/main/custom_components/bhyve/quality_scale.yaml) lists every rule as done, still to do, or not applicable, with the reason for any that aren't done.
 
+### What can't be met, and why
+
+We don't know of a rule that this integration can't meet. Its B-hyve client is part of the integration, so it doesn't depend on how someone else builds a library. What is left is work still to do.
+
 ## Credits
 
 Based on [sebr/bhyve-home-assistant](https://github.com/sebr/bhyve-home-assistant), written by [Seb Ruiz](https://github.com/sebr) and its contributors.
