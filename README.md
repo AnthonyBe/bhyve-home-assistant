@@ -324,6 +324,8 @@ This integration aims for **Platinum**, the highest tier of Home Assistant's [in
 
 We don't know of a rule that this integration can't meet. Its B-hyve client is part of the integration, so it doesn't depend on how someone else builds a library. What is left is work still to do.
 
+Home Assistant doesn't [suggest Marketplace integrations](https://contributors.home-assistant.io/blog/2026/12/01/new-integrations-go-to-the-marketplace/) for devices it finds on your network, as it does for the ones it ships. It can only discover the Wi-Fi hub once this integration is installed. So `discovery` can be met, but it helps less here.
+
 ## Credits
 
 Based on [sebr/bhyve-home-assistant](https://github.com/sebr/bhyve-home-assistant), written by [Seb Ruiz](https://github.com/sebr) and its contributors.

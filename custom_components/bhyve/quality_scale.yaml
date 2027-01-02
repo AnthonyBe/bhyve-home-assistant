@@ -72,7 +72,7 @@ rules:
     comment: Cloud only. No local address is used.
   discovery:
     status: todo
-    comment: The Wi-Fi hub could be found by its network name.
+    comment: Possible by the Wi-Fi hub's network name, but only once the integration is installed.
   docs-data-update: done
   docs-examples:
     status: todo
