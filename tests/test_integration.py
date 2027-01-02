@@ -810,3 +810,63 @@ async def test_next_watering_during_a_rain_delay(
     await setup_entry(hass)
 
     assert hass.states.get(entity_id(hass, "sensor", NEXT_WATERING)).state == state
+
+
+@pytest.mark.freeze_time("2026-10-03T00:00:00+00:00")
+@pytest.mark.parametrize(
+    ("next_start", "state"),
+    [
+        ("2026-10-04T05:30:00Z", "unknown"),
+        ("2026-10-04T06:30:00Z", "2026-10-04T06:30:00+00:00"),
+    ],
+)
+async def test_rain_delay_over_a_clock_change(
+    hass: HomeAssistant, cloud: FakeOrbitCloud, next_start: str, state: str
+) -> None:
+    """A rain delay lasts the same when daylight saving starts during it."""
+    await hass.config.async_set_time_zone("Australia/Sydney")
+    status = water_smartly(cloud)["status"]
+    status.update(
+        rain_delay=24,
+        rain_delay_started_at="2026-10-03T06:00:00Z",
+        next_start_time=next_start,
+    )
+    await setup_entry(hass)
+
+    assert hass.states.get(entity_id(hass, "sensor", NEXT_WATERING)).state == state
+
+
+async def test_replaced_start_keeps_the_stop_visible(
+    hass: HomeAssistant, cloud: FakeOrbitCloud
+) -> None:
+    """
+    A start that fails after a newer stop doesn't make the valve look open.
+
+    B-hyve still reports the earlier watering until it confirms the stop.
+    """
+    cloud.device(SPRINKLER_ID)["status"]["watering_status"] = {
+        "current_station": 1,
+        "stations": [{"station": 1, "run_time": 10}],
+    }
+    entry = await setup_entry(hass)
+    valve = entity_id(hass, "valve", FRONT_YARD_VALVE)
+    assert hass.states.get(valve).state == "open"
+    connected = entry.runtime_data.coordinator.client._websocket._connected
+    connected.clear()
+
+    start, stop = (
+        hass.async_create_task(
+            hass.services.async_call(
+                "valve", service, {"entity_id": valve}, blocking=True
+            )
+        )
+        for service in ("open_valve", "close_valve")
+    )
+    await asyncio.sleep(0.05)
+    connected.set()
+
+    with pytest.raises(HomeAssistantError, match="newer command replaced it"):
+        await start
+    await stop
+    assert hass.states.get(valve).state == "closed"
+    assert [c["stations"] for c in cloud.socket.commands()] == [[]]

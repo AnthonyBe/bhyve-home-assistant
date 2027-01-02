@@ -36,7 +36,9 @@ def next_watering_time(status: dict[str, Any]) -> datetime | None:
         delay_start = orbit_time_to_local_time(status.get("rain_delay_started_at"))
         if delay_start is None:
             return None
-        if next_start < delay_start + timedelta(hours=status["rain_delay"]):
+        # In UTC, as local time can jump an hour in between
+        delay_end = dt.as_utc(delay_start) + timedelta(hours=status["rain_delay"])
+        if next_start < delay_end:
             return None
     if next_start <= dt.now():
         return None
