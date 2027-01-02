@@ -471,32 +471,36 @@ class BHyveSmartWateringSwitch(BHyveCoordinatorEntity, SwitchEntity):
         """
         if self._zone_of(self.device_data).get("smart_watering_enabled"):
             return
-        events = self.coordinator.smart_watering_events
+        polled = self.device_data
+        event = self.coordinator.smart_program_events.get(self._device_id)
         try:
             device = await self.coordinator.client.fetch_device(self._device_id)
         except (BHyveError, TimeoutError) as err:
             # The command was sent, and the next poll shows the result
             _LOGGER.debug("Could not check %s: %s", self.entity_id, err)
             return
-        if (
-            device is None
-            or self.device_data.get("water_sense_mode") != "auto"
-            or self.coordinator.smart_watering_events != events
-        ):
-            # Unknown, or changed since
+        if device is None or self.device_data.get("water_sense_mode") != "auto":
+            # Unknown, or turned off again
             return
 
-        current = {
-            zone.get("station"): zone.get("smart_watering_enabled")
-            for zone in device.get("zones", [])
-        }
-        for zone in self.device_data.get("zones", []):
-            if zone.get("station") in current:
-                zone["smart_watering_enabled"] = current[zone.get("station")]
-        self.coordinator.async_update_listeners()
+        # A poll or an event in the meantime is newer than this answer, so go by that
+        newer = self.coordinator.smart_program_events.get(self._device_id)
+        if newer == event and self.device_data is polled:
+            current = {
+                zone.get("station"): zone.get("smart_watering_enabled")
+                for zone in device.get("zones", [])
+            }
+            for zone in self.device_data.get("zones", []):
+                if zone.get("station") in current:
+                    zone["smart_watering_enabled"] = current[zone.get("station")]
+            self.coordinator.async_update_listeners()
+        elif newer != event and newer and not newer[1]:
+            # The smart program was deleted, perhaps by an earlier turn off
+            return
 
-        if current.get(self._zone_id) is False:
-            name = self._zone_of(self.device_data).get("name") or self._device_name
+        zone = self._zone_of(self.device_data)
+        if zone.get("smart_watering_enabled") is False:
+            name = zone.get("name") or self._device_name
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="smart_watering_off_in_app",

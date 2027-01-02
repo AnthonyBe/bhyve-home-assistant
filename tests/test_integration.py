@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from copy import deepcopy
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -894,6 +894,77 @@ async def test_smart_watering_changed_in_the_app_while_checking_the_zone(
         await turn_on
 
     assert smart_states(hass)[0] == state
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        pytest.param({"device_id": "another-timer"}, id="another timer"),
+        pytest.param(
+            {
+                "program": {
+                    **SMART_PROGRAM,
+                    "run_times": [{"station": 2, "run_time": 22}],
+                }
+            },
+            id="only the timer's other zone",
+        ),
+    ],
+)
+async def test_smart_watering_event_that_agrees_the_zone_is_off(
+    hass: HomeAssistant, cloud: FakeOrbitCloud, event: dict[str, Any]
+) -> None:
+    """An event that leaves the zone off doesn't hide the error."""
+    await turn_off_smart_watering(hass, cloud)
+    cloud.device(SPRINKLER_ID)["zones"][0]["smart_watering_enabled"] = False
+
+    with paused_check() as (answered, release):
+        turn_on = hass.async_create_task(smart_switch(hass, "turn_on"))
+        await answered.wait()
+        cloud.socket.push({**program_event("create"), **event})
+        for _ in range(20):
+            await asyncio.sleep(0)
+        release.set()
+        with pytest.raises(ServiceValidationError):
+            await turn_on
+
+    assert smart_states(hass) == ["off", "on"]
+
+
+@pytest.mark.parametrize(
+    ("zone_on", "state", "result"),
+    [
+        pytest.param(True, "on", nullcontext(), id="on since"),
+        pytest.param(False, "off", pytest.raises(ServiceValidationError), id="off"),
+    ],
+)
+async def test_smart_watering_polled_while_checking_the_zone(
+    hass: HomeAssistant,
+    cloud: FakeOrbitCloud,
+    zone_on: bool,  # noqa: FBT001
+    state: str,
+    result: AbstractContextManager[Any],
+) -> None:
+    """A poll is newer than an answer that was already on its way."""
+    await turn_off_smart_watering(hass, cloud)
+    device = cloud.device(SPRINKLER_ID)
+    device["zones"][0]["smart_watering_enabled"] = not zone_on
+    [entry] = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry.runtime_data.coordinator
+
+    with paused_check() as (answered, release):
+        turn_on = hass.async_create_task(smart_switch(hass, "turn_on"))
+        await answered.wait()
+        device["water_sense_mode"] = "auto"
+        device["zones"][0]["smart_watering_enabled"] = zone_on
+        # As if the last poll was 5 minutes ago
+        coordinator.client._last_poll_devices = 0
+        await coordinator.async_refresh()
+        release.set()
+        with result:
+            await turn_on
+
+    assert smart_states(hass) == [state, "on"]
 
 
 async def test_smart_watering_check_fails(
