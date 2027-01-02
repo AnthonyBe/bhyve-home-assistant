@@ -42,10 +42,9 @@ _Note_: The Wifi hub is required to provide the flood sensors with internet conn
 
 ## Installation
 
-You need:
+You need Home Assistant 2026.11 or newer.
 
-- Home Assistant 2026.11 or newer
-- a B-hyve account, with your devices already set up in the B-hyve app. You sign in with the same email and password in Home Assistant
+You also need a B-hyve account, with your devices already set up in the B-hyve app. You sign in to Home Assistant's B-hyve setup with the same email and password.
 
 ### 1. Install from the Marketplace
 
