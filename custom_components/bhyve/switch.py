@@ -22,6 +22,7 @@ from .const import (
     DOMAIN,
     EVENT_CHANGE_MODE,
 )
+from .pybhyve.errors import BHyveError
 from .pybhyve.typings import BHyveTimerProgram
 from .util import orbit_time_to_local_time, orbit_timestamp_now, rain_delay_active
 
@@ -432,11 +433,15 @@ class BHyveSmartWateringSwitch(BHyveCoordinatorEntity, SwitchEntity):
     @property
     def is_on(self) -> bool:
         """Return true if smart watering is on for the device and this zone."""
-        return self.device_data.get("water_sense_mode") == "auto" and any(
-            zone.get("station") == self._zone_id
-            and bool(zone.get("smart_watering_enabled"))
-            for zone in self.device_data.get("zones", [])
+        zone = self._zone_of(self.device_data)
+        return self.device_data.get("water_sense_mode") == "auto" and bool(
+            zone.get("smart_watering_enabled")
         )
+
+    def _zone_of(self, device: dict[str, Any]) -> dict[str, Any]:
+        """Return this switch's zone in the device's settings."""
+        zones: list[dict[str, Any]] = device.get("zones", [])
+        return next((z for z in zones if z.get("station") == self._zone_id), {})
 
     @bhyve_command
     async def _set_smart_watering(self, *, enabled: bool) -> None:
@@ -455,9 +460,53 @@ class BHyveSmartWateringSwitch(BHyveCoordinatorEntity, SwitchEntity):
         self.device_data["water_sense_mode"] = mode
         self.coordinator.async_update_listeners()
 
+    async def _check_zone(self) -> None:
+        """
+        Say so if the zone is still off after turning on the device's setting.
+
+        Then it was turned off in the B-hyve app, and the switch would go back to
+        off without saying why. It can also only look off: when the device's is
+        turned off, Orbit deletes the smart program but keeps the zones' settings.
+        Checked afterwards, so that a newer command never has to wait for it.
+        """
+        if self._zone_of(self.device_data).get("smart_watering_enabled"):
+            return
+        events = self.coordinator.smart_watering_events
+        try:
+            device = await self.coordinator.client.fetch_device(self._device_id)
+        except (BHyveError, TimeoutError) as err:
+            # The command was sent, and the next poll shows the result
+            _LOGGER.debug("Could not check %s: %s", self.entity_id, err)
+            return
+        if (
+            device is None
+            or self.device_data.get("water_sense_mode") != "auto"
+            or self.coordinator.smart_watering_events != events
+        ):
+            # Unknown, or changed since
+            return
+
+        current = {
+            zone.get("station"): zone.get("smart_watering_enabled")
+            for zone in device.get("zones", [])
+        }
+        for zone in self.device_data.get("zones", []):
+            if zone.get("station") in current:
+                zone["smart_watering_enabled"] = current[zone.get("station")]
+        self.coordinator.async_update_listeners()
+
+        if current.get(self._zone_id) is False:
+            name = self._zone_of(self.device_data).get("name") or self._device_name
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="smart_watering_off_in_app",
+                translation_placeholders={"zone": name},
+            )
+
     async def async_turn_on(self, **_kwargs: Any) -> None:
         """Turn smart watering on."""
         await self._set_smart_watering(enabled=True)
+        await self._check_zone()
 
     async def async_turn_off(self, **_kwargs: Any) -> None:
         """Turn smart watering off."""

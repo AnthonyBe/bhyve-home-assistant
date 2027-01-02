@@ -267,7 +267,7 @@ A **program** `switch` entity is created for each program attached to each zone.
 
 A **smart watering** `switch` entity is created for each zone that has smart watering as an available feature. It is **on** when the zone uses smart watering.
 
-B-hyve has one smart watering setting for the whole timer, and one for each zone. Turning the switch on or off changes the one for the timer, so it affects all of its zones. The zone's own setting can only be changed in the B-hyve app. If you turned smart watering off for a zone there, turn it back on there too.
+B-hyve has one smart watering setting for the whole timer, and one for each zone. Turning the switch on or off changes the one for the timer, so it affects all of its zones. The zone's own setting can only be changed in the B-hyve app. If you turned smart watering off for a zone there, turn it back on there too. Turning the switch on in Home Assistant then shows an error that says so, but still turns on the one for the timer.
 
 ## Select Entities
 

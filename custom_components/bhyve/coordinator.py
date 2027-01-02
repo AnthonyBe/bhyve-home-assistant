@@ -96,6 +96,9 @@ class BHyveDataUpdateCoordinator(DataUpdateCoordinator):
         self._resume_modes: dict[str, str] = {}
         # Device id -> the latest rain_delay event, kept until a poll catches up.
         self._rain_delay_events: dict[str, _RainDelayEvent] = {}
+        # Counts the events that change zones' smart watering, so that an older
+        # answer from the REST API doesn't undo one
+        self.smart_watering_events = 0
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch data from API (periodic polling)."""
@@ -501,6 +504,7 @@ class BHyveDataUpdateCoordinator(DataUpdateCoordinator):
         """
         if not device_id:
             return
+        self.smart_watering_events += 1
         device_data = self.data.get("devices", {}).get(device_id, {})
         device = device_data.get("device", {})
         if program and "water_sense_mode" in device:

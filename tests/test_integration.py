@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import timedelta
+from contextlib import contextmanager
+from copy import deepcopy
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
@@ -20,7 +22,7 @@ import pytest
 from homeassistant.config_entries import SOURCE_REAUTH, SOURCE_USER, ConfigEntryState
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import (
     MockConfigEntry,
@@ -29,6 +31,7 @@ from pytest_homeassistant.common import (
 
 from custom_components.bhyve.const import CONF_DEVICES, DOMAIN
 from custom_components.bhyve.pybhyve import websocket
+from custom_components.bhyve.pybhyve.client import BHyveClient
 
 from .fake_orbit import (
     PASSWORD,
@@ -41,7 +44,7 @@ from .fake_orbit import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Iterator
 
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
@@ -753,6 +756,158 @@ async def test_smart_watering_turned_off_in_home_assistant(
         assert hass.states.get(switch).state == state
 
 
+def sent_settings(cloud: FakeOrbitCloud) -> list[str]:
+    """Return the timer's smart watering settings sent so far."""
+    return [
+        request.body["device"]["water_sense_mode"]
+        for request in cloud.requests
+        if request.method == "put"
+    ]
+
+
+@pytest.mark.parametrize("timer", ["auto", "off"])
+async def test_smart_watering_turned_on_for_a_zone_off_in_the_app(
+    hass: HomeAssistant, cloud: FakeOrbitCloud, timer: str
+) -> None:
+    """
+    Say where to turn it on, as the timer's setting doesn't change the zone's.
+
+    As seen live, where the switch went back to off without saying why.
+    """
+    device = water_smartly(cloud)
+    device["water_sense_mode"] = timer
+    device["zones"][0]["smart_watering_enabled"] = False
+    await setup_entry(hass)
+    switch = entity_id(hass, "switch", SMART_SWITCH.format(1))
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            "switch", "turn_on", {"entity_id": switch}, blocking=True
+        )
+
+    assert err.value.translation_key == "smart_watering_off_in_app"
+    assert err.value.translation_placeholders == {"zone": "Front Yard"}
+    assert sent_settings(cloud) == ["auto"]
+    assert hass.states.get(switch).state == "off"
+
+
+async def turn_off_smart_watering(hass: HomeAssistant, cloud: FakeOrbitCloud) -> None:
+    """
+    Turn off a timer with two smart zones from Home Assistant.
+
+    As seen live: Orbit then deletes the smart program, as it does when the zones
+    are turned off in the app, but keeps the zones' settings.
+    """
+    device = water_smartly(cloud)
+    device["zones"][1]["smart_watering_enabled"] = True
+    await setup_entry(hass)
+
+    await smart_switch(hass, "turn_off")
+    device["water_sense_mode"] = "off"
+    cloud.socket.push(program_event("destroy"))
+    await settle(hass)
+    assert smart_states(hass) == ["off", "off"]
+
+
+async def smart_switch(hass: HomeAssistant, service: str) -> None:
+    """Turn the first zone's smart watering switch on or off."""
+    switch = entity_id(hass, "switch", SMART_SWITCH.format(1))
+    await hass.services.async_call(
+        "switch", service, {"entity_id": switch}, blocking=True
+    )
+
+
+def smart_states(hass: HomeAssistant) -> list[str]:
+    """Return the states of both zones' smart watering switches."""
+    return [
+        hass.states.get(entity_id(hass, "switch", SMART_SWITCH.format(zone))).state
+        for zone in (1, 2)
+    ]
+
+
+async def test_smart_watering_turned_off_and_on_in_home_assistant(
+    hass: HomeAssistant, cloud: FakeOrbitCloud
+) -> None:
+    """It can be turned on again before the next poll, for all of the zones."""
+    await turn_off_smart_watering(hass, cloud)
+
+    await smart_switch(hass, "turn_on")
+
+    assert smart_states(hass) == ["on", "on"]
+    assert sent_settings(cloud) == ["off", "auto"]
+
+
+@contextmanager
+def paused_check() -> Iterator[tuple[asyncio.Event, asyncio.Event]]:
+    """Hold back the answer about the zone. Yields when it's there, and its release."""
+    answered, release = asyncio.Event(), asyncio.Event()
+    fetch_device = BHyveClient.fetch_device
+
+    async def slow_fetch(client: BHyveClient, device_id: str) -> Any:
+        device = deepcopy(await fetch_device(client, device_id))
+        answered.set()
+        await release.wait()
+        return device
+
+    with patch.object(BHyveClient, "fetch_device", slow_fetch):
+        yield answered, release
+
+
+@pytest.mark.parametrize("zone_on", [True, False])
+async def test_smart_watering_turned_off_while_checking_the_zone(
+    hass: HomeAssistant,
+    cloud: FakeOrbitCloud,
+    zone_on: bool,  # noqa: FBT001
+) -> None:
+    """A newer command doesn't wait for the check, and is the last one sent."""
+    await turn_off_smart_watering(hass, cloud)
+    cloud.device(SPRINKLER_ID)["zones"][0]["smart_watering_enabled"] = zone_on
+
+    with paused_check() as (answered, release):
+        turn_on = hass.async_create_task(smart_switch(hass, "turn_on"))
+        await answered.wait()
+        await smart_switch(hass, "turn_off")
+        release.set()
+        # Without an error about the zone, as it no longer matters
+        await turn_on
+
+    assert sent_settings(cloud) == ["off", "auto", "off"]
+    assert smart_states(hass) == ["off", "off"]
+
+
+@pytest.mark.parametrize(("phase", "state"), [("create", "on"), ("destroy", "off")])
+async def test_smart_watering_changed_in_the_app_while_checking_the_zone(
+    hass: HomeAssistant, cloud: FakeOrbitCloud, phase: str, state: str
+) -> None:
+    """An event is newer than an answer that was already on its way."""
+    await turn_off_smart_watering(hass, cloud)
+    # The opposite, from before the event
+    cloud.device(SPRINKLER_ID)["zones"][0]["smart_watering_enabled"] = state == "off"
+
+    with paused_check() as (answered, release):
+        turn_on = hass.async_create_task(smart_switch(hass, "turn_on"))
+        await answered.wait()
+        cloud.socket.push(program_event(phase))
+        for _ in range(20):
+            await asyncio.sleep(0)
+        release.set()
+        await turn_on
+
+    assert smart_states(hass)[0] == state
+
+
+async def test_smart_watering_check_fails(
+    hass: HomeAssistant, cloud: FakeOrbitCloud
+) -> None:
+    """A command that was sent doesn't fail because the zone can't be checked."""
+    await turn_off_smart_watering(hass, cloud)
+
+    with patch.object(BHyveClient, "fetch_device", side_effect=TimeoutError):
+        await smart_switch(hass, "turn_on")
+
+    assert sent_settings(cloud) == ["off", "auto"]
+
+
 @pytest.mark.freeze_time("2026-06-02T00:00:00+00:00")
 async def test_next_watering_with_the_timers_smart_watering_off(
     hass: HomeAssistant, cloud: FakeOrbitCloud
@@ -834,6 +989,33 @@ async def test_rain_delay_over_a_clock_change(
     await setup_entry(hass)
 
     assert hass.states.get(entity_id(hass, "sensor", NEXT_WATERING)).state == state
+
+
+@pytest.mark.parametrize(
+    ("now", "minutes"),
+    [
+        # Watering at 2:59 am, a minute before it is 2:00 am again
+        ("2026-04-04T16:00:00+00:00", -1),
+        # Watering at 2:10 am the second time, 20 minutes after 2:50 am
+        ("2026-04-04T15:50:00+00:00", 20),
+    ],
+)
+async def test_next_watering_when_the_clocks_go_back(
+    hass: HomeAssistant,
+    cloud: FakeOrbitCloud,
+    freezer: FrozenDateTimeFactory,
+    now: str,
+    minutes: int,
+) -> None:
+    """Local times that come twice don't show a past watering or hide the next."""
+    freezer.move_to(now)
+    next_start = (datetime.fromisoformat(now) + timedelta(minutes=minutes)).isoformat()
+    await hass.config.async_set_time_zone("Australia/Sydney")
+    water_smartly(cloud)["status"]["next_start_time"] = next_start
+    await setup_entry(hass)
+
+    state = hass.states.get(entity_id(hass, "sensor", NEXT_WATERING)).state
+    assert state == (next_start if minutes > 0 else "unknown")
 
 
 async def test_replaced_start_keeps_the_stop_visible(

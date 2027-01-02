@@ -40,7 +40,8 @@ def next_watering_time(status: dict[str, Any]) -> datetime | None:
         delay_end = dt.as_utc(delay_start) + timedelta(hours=status["rain_delay"])
         if next_start < delay_end:
             return None
-    if next_start <= dt.now():
+    # In UTC too, as the same local time comes twice when the clocks go back
+    if next_start <= dt.utcnow():
         return None
     return next_start
 
