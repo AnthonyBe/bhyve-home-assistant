@@ -17,6 +17,8 @@ Run `scripts/lint`, then `python scripts/check.py`, before opening a pull reques
 
 ## The standard for each change
 
+The goal is Platinum on Home Assistant's [integration quality scale](https://contributors.home-assistant.io/core/quality-scale/). `custom_components/bhyve/quality_scale.yaml` shows where each rule stands. Update it when a change meets a rule, or stops meeting one.
+
 1. **Branch** from `main`: `fix/...`, `feat/...`, `docs/...`, `ci/...`.
 2. **Change one thing.** Unrelated fixes get their own pull request.
 3. **Test it.** A fix needs a test that fails without it.

@@ -314,6 +314,12 @@ The `frequency` object mirrors the B-Hyve API structure. Known `type` values:
 
 The `budget` is a percentage that scales each zone's run time. `100` means unchanged, `50` halves every run time, `200` doubles it. Valid range is 0&ndash;200.
 
+## Quality
+
+This integration aims for **Platinum**, the highest tier of Home Assistant's [integration quality scale](https://contributors.home-assistant.io/core/quality-scale/). It isn't there yet. Custom integrations aren't given an official tier, so this is our own assessment.
+
+[`quality_scale.yaml`](https://github.com/AnthonyBe/bhyve-home-assistant/blob/main/custom_components/bhyve/quality_scale.yaml) lists every rule as done, still to do, or not applicable, with the reason for any that aren't done.
+
 ## Credits
 
 Based on [sebr/bhyve-home-assistant](https://github.com/sebr/bhyve-home-assistant), written by [Seb Ruiz](https://github.com/sebr) and its contributors.
