@@ -136,6 +136,11 @@ class BHyveDataUpdateCoordinator(DataUpdateCoordinator):
                 if program_id:
                     data["programs"][program_id] = program
 
+            for device_id, result in data["devices"].items():
+                self._clear_stale_next_watering(
+                    device_id, result["device"], data["programs"]
+                )
+
             return data  # noqa: TRY300
 
         except AuthenticationError as err:
@@ -456,19 +461,58 @@ class BHyveDataUpdateCoordinator(DataUpdateCoordinator):
         # restarts the poll timer, so a chatty device would starve the poll.
         self.async_update_listeners()
 
-    def _set_device_smart_watering(
-        self, device_id: str | None, *, enabled: bool
+    @staticmethod
+    def _clear_stale_next_watering(
+        device_id: str, device: dict[str, Any], programs: dict[str, Any]
     ) -> None:
-        """Mirror smart watering state onto device water_sense_mode and zones."""
+        """
+        Forget the next watering time of a device with nothing scheduled.
+
+        Orbit keeps returning the old time after smart watering is turned off.
+        It can also schedule runs that aren't in the programs, so the time stays
+        unless nothing at all says that the device will water.
+        """
+        status = device.get("status")
+        if not isinstance(status, dict) or status.get("next_start_programs"):
+            return
+        if device.get("water_sense_mode") != "off" and any(
+            zone.get("smart_watering_enabled") for zone in device.get("zones", [])
+        ):
+            return
+        if any(
+            program.get("device_id") == device_id
+            and program.get("enabled")
+            and not program.get("is_smart_program")
+            for program in programs.values()
+        ):
+            return
+        status.pop("next_start_time", None)
+
+    def _set_device_smart_watering(
+        self, device_id: str | None, program: dict[str, Any] | None
+    ) -> None:
+        """
+        Apply a smart program being created, or deleted if it's None.
+
+        The program lists the zones that it waters. Deleting it means that no zone
+        uses smart watering. The device's own setting stays on if the zones were
+        turned off in the B-hyve app. Either way the next watering time is out of
+        date until the next poll.
+        """
         if not device_id:
             return
         device_data = self.data.get("devices", {}).get(device_id, {})
         device = device_data.get("device", {})
-        if "water_sense_mode" in device:
-            device["water_sense_mode"] = "auto" if enabled else "off"
+        if program and "water_sense_mode" in device:
+            device["water_sense_mode"] = "auto"
+        stations = {
+            str(run.get("station")) for run in (program or {}).get("run_times", [])
+        }
         for zone in device.get("zones", []):
             if "smart_watering_enabled" in zone:
-                zone["smart_watering_enabled"] = enabled
+                zone["smart_watering_enabled"] = str(zone.get("station")) in stations
+        if isinstance(status := device.get("status"), dict):
+            status.pop("next_start_time", None)
 
     @staticmethod
     def _get_program_id(event_data: dict[str, Any]) -> str | None:
@@ -501,7 +545,7 @@ class BHyveDataUpdateCoordinator(DataUpdateCoordinator):
                 if program_data.get("is_smart_program"):
                     # Smart program created means smart watering was enabled
                     device_id = event_data.get("device_id")
-                    self._set_device_smart_watering(device_id, enabled=True)
+                    self._set_device_smart_watering(device_id, program_data)
                 else:
                     self.hass.bus.async_fire(
                         "bhyve_program_created",
@@ -529,7 +573,7 @@ class BHyveDataUpdateCoordinator(DataUpdateCoordinator):
                 # Smart program destroy means smart watering was disabled.
                 # Update device data so the smart watering switch reflects it.
                 device_id = event_data.get("device_id")
-                self._set_device_smart_watering(device_id, enabled=False)
+                self._set_device_smart_watering(device_id, None)
                 # Fall through to update the program data
 
         # For update events, check if program exists

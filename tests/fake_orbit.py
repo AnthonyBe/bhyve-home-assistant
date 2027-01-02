@@ -171,8 +171,15 @@ class FakeOrbitSocket:
         if not self.closed:
             self.drop()
 
-    async def pong(self) -> None:
-        """Answer a ping."""
+    async def ping(self, message: bytes = b"") -> None:
+        """Answer a ping from the integration, as it waits for that."""
+        if self.closed:
+            msg = "Cannot write to closing transport"
+            raise ConnectionResetError(msg)
+        self._incoming.put_nowait(WSMessage(WSMsgType.PONG, message, None))
+
+    async def pong(self, message: bytes = b"") -> None:
+        """Receive the answer to a ping."""
 
     def exception(self) -> None:
         """Report no transport exception."""

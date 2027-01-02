@@ -432,12 +432,15 @@ class BHyveZoneValve(BHyveCoordinatorEntity, ValveEntity):
     ) -> None:
         """Send a station message and report the requested state until confirmed."""
         self._set_optimistic_is_closed(is_closed)
+        requested = self._cancel_optimistic_timeout
         self.async_write_ha_state()
         try:
             await self._send_station_message(station_payload)
         except BHyveError:
-            self._clear_optimistic_is_closed()
-            self.async_write_ha_state()
+            # Sending can take a while, so a newer command may have set its own
+            if self._cancel_optimistic_timeout is requested:
+                self._clear_optimistic_is_closed()
+                self.async_write_ha_state()
             raise
 
     def _set_optimistic_is_closed(self, is_closed: bool) -> None:  # noqa: FBT001
