@@ -122,10 +122,8 @@ async def async_setup_entry(
                 )
             )
 
-            # Smart watering is a device-level toggle (`water_sense_mode`), but
-            # it's exposed per-zone as a "smart water program". Keep per-zone
-            # entities for backward compatibility; each one reflects and
-            # controls the device-level master toggle.
+            # One for each zone, but turning one on or off does so for all of the
+            # device's zones. See BHyveSmartWateringSwitch.
             smart_watering_desc = BHyveSwitchEntityDescription(
                 key="smart_watering",
                 translation_key="smart_watering",
@@ -395,7 +393,13 @@ class BHyveProgramSwitch(BHyveCoordinatorEntity, SwitchEntity):
 
 
 class BHyveSmartWateringSwitch(BHyveCoordinatorEntity, SwitchEntity):
-    """Per-zone smart watering switch backed by device water_sense_mode."""
+    """
+    Smart watering switch for a zone.
+
+    Orbit has one setting for the device and one for each zone, and a zone uses
+    smart watering only if both are on. The B-hyve app changes the zone's. Orbit
+    refuses that from here, so the switch reads both but sets the device's.
+    """
 
     entity_description: BHyveSwitchEntityDescription
     _attr_has_entity_name = True
@@ -427,20 +431,29 @@ class BHyveSmartWateringSwitch(BHyveCoordinatorEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool:
-        """Return true if smart watering is enabled at the device level."""
-        return self.device_data.get("water_sense_mode") == "auto"
+        """Return true if smart watering is on for the device and this zone."""
+        return self.device_data.get("water_sense_mode") == "auto" and any(
+            zone.get("station") == self._zone_id
+            and bool(zone.get("smart_watering_enabled"))
+            for zone in self.device_data.get("zones", [])
+        )
 
     @bhyve_command
     async def _set_smart_watering(self, *, enabled: bool) -> None:
-        """Flip device water_sense_mode (smart watering is device-wide)."""
+        """Set the device's water_sense_mode, which applies to all its zones."""
+        mode = "auto" if enabled else "off"
         await self.coordinator.client.update_device(
             {
                 "id": self._device_id,
                 "type": self._device_type,
                 "mac_address": self._mac_address,
-                "water_sense_mode": "auto" if enabled else "off",
+                "water_sense_mode": mode,
             }
         )
+        # No event brings the device's setting, and the next poll can be 5
+        # minutes away
+        self.device_data["water_sense_mode"] = mode
+        self.coordinator.async_update_listeners()
 
     async def async_turn_on(self, **_kwargs: Any) -> None:
         """Turn smart watering on."""

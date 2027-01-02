@@ -97,6 +97,14 @@ Home Assistant keeps removed devices and entities for 30 days and restores them 
 
 **If you copied the files in by hand**, replace them with this version's and restart. Your setup stays.
 
+## How Quickly Changes Show
+
+B-hyve sends most changes to Home Assistant straight away, and they normally show within seconds. That includes watering, rain delays, smart watering, programs, the device mode, faults, and flood and temperature alarms.
+
+Some things, such as a new next watering time or a changed zone name, come from checking B-hyve every 5 minutes. A sprinkler type or landscape picture can take up to an hour.
+
+The B-hyve app may not save a change until you leave the page. If nothing happens in Home Assistant, go back to the app's home page first.
+
 ## Sensor Entities
 
 ### Device Battery Sensor
@@ -127,6 +135,8 @@ The following attributes are set on zone history sensor entities:
 ### Device Next Watering sensor
 
 A **next watering** `sensor` entity is created for each `sprinkler_timer` device. This reports the next scheduled watering time as a timestamp, allowing relative-time rendering ("in 14 hours"), long-term statistics, and direct use in automations and dashboard cards.
+
+It is `unknown` when nothing is scheduled, when the next watering falls within a rain delay, and for up to 5 minutes after smart watering is turned on or off.
 
 The existing `next_start_time` valve attribute is preserved for backward compatibility.
 
@@ -255,7 +265,9 @@ A **program** `switch` entity is created for each program attached to each zone.
 
 ### Smart Watering Switch
 
-A **smart watering** `switch` entity is created for each zone that has smart watering as an available feature. Toggling the switch enables or disables the Smart Watering schedule for that zone.
+A **smart watering** `switch` entity is created for each zone that has smart watering as an available feature. It is **on** when the zone uses smart watering.
+
+B-hyve has one smart watering setting for the whole timer, and one for each zone. Turning the switch on or off changes the one for the timer, so it affects all of its zones. The zone's own setting can only be changed in the B-hyve app. If you turned smart watering off for a zone there, turn it back on there too.
 
 ## Select Entities
 

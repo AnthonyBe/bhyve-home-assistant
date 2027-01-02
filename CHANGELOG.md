@@ -2,8 +2,13 @@
 
 This version is a fork of [sebr/bhyve-home-assistant](https://github.com/sebr/bhyve-home-assistant). Its earlier changes are in [sebr's release notes](https://github.com/sebr/bhyve-home-assistant/releases).
 
-## 4.2.0-beta2
+## 4.2.0-beta3
 
+- A command is no longer lost without telling you when the connection to B-hyve has died. Home Assistant showed it as done, such as a valve that opened and closed again after 30 seconds without any water, and a stop could be lost the same way. Each command now waits until B-hyve's server has it, which normally takes a moment. If the connection has died, the command is sent again on a new one, or fails with an error within 20 seconds. A command sent while reconnecting waits for the connection too, and a stop always wins over an older start that is still waiting
+- The smart watering switch follows the zone's setting in the B-hyve app. After you turned it off there, the switch went back to on within 5 minutes. On a timer with several zones, each zone's switch now shows its own setting
+- Next watering is `unknown` after smart watering is turned off and nothing else is scheduled. It kept showing the old time
+- Next watering still shows during a rain delay if the watering comes after it, as in the B-hyve app
+- The README explains how quickly changes in the B-hyve app show in Home Assistant, and that the app may not save a change until you leave the page
 - Help links, bug reports and the install guide now point to this fork, with steps for switching from sebr's version. Switching in the Marketplace means signing in and choosing your devices again
 - B-hyve's actions now fail with a clear error when they can't do what was asked: an entity that isn't found or doesn't support the action, a zone without smart watering or landscape settings, or a program B-hyve no longer returns. Except for `update_program`, these were only logged or ignored. An automation stops at such an error unless the step has `continue_on_error: true`, so check any that relied on it
 - Turning a program on or off, or changing it, fails when B-hyve no longer returns the program. It used to send B-hyve only the changed setting

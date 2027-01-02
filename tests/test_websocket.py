@@ -11,6 +11,7 @@ import aiohttp
 import pytest
 from aiohttp import WSMsgType
 
+from custom_components.bhyve.pybhyve import websocket as websocket_module
 from custom_components.bhyve.pybhyve.errors import WebsocketError
 from custom_components.bhyve.pybhyve.websocket import (
     MAX_RECONNECT_DELAY,
@@ -90,7 +91,10 @@ class FakeWebSocket:
         """Return a close message to end the receive loop."""
         return FakeMessage()
 
-    async def pong(self) -> None:
+    async def ping(self, message: bytes = b"") -> None:
+        """Ignore a ping."""
+
+    async def pong(self, message: bytes = b"") -> None:
         """Handle websocket pong calls."""
 
     async def close(self) -> None:
@@ -288,44 +292,27 @@ async def test_non_5xx_handshake_errors_and_schedules_retry(
     assert loop.call_later_handles[-1].delay == RECONNECT_DELAY
 
 
-async def test_send_raises_when_never_connected() -> None:
+async def test_send_raises_when_never_connected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A message is not silently dropped before the websocket connects."""
+    monkeypatch.setattr(websocket_module, "SEND_TIMEOUT", 0.01)
     websocket = create_websocket()
 
-    with pytest.raises(WebsocketError):
+    with pytest.raises(WebsocketError, match="no connection to B-hyve"):
         await websocket.send({"event": "rain_delay"})
 
 
-async def test_send_raises_when_closed() -> None:
-    """A message is not silently dropped once the websocket has closed."""
+async def test_send_wraps_connection_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A transport failure surfaces as WebsocketError if no new connection comes."""
+    monkeypatch.setattr(websocket_module, "SEND_TIMEOUT", 0.01)
     websocket = create_websocket()
     websocket._ws = FakeWebSocket()
-    websocket._ws.closed = True
-
-    with pytest.raises(WebsocketError):
-        await websocket.send({"event": "rain_delay"})
-
-    assert websocket._ws.sent == []
-
-
-async def test_send_wraps_connection_errors() -> None:
-    """A transport failure while sending surfaces as WebsocketError."""
-    websocket = create_websocket()
-    websocket._ws = FakeWebSocket()
+    websocket._connected.set()
     websocket._ws.send_str = AsyncMock(side_effect=ConnectionResetError("reset"))
 
     with pytest.raises(WebsocketError):
         await websocket.send({"event": "rain_delay"})
-
-
-async def test_send_writes_json_when_connected() -> None:
-    """A connected websocket sends the payload as JSON."""
-    websocket = create_websocket()
-    websocket._ws = FakeWebSocket()
-
-    await websocket.send({"event": "rain_delay", "delay": 24})
-
-    assert json.loads(websocket._ws.sent[0]) == {"event": "rain_delay", "delay": 24}
 
 
 async def test_reconnect_authenticates_with_updated_token() -> None:

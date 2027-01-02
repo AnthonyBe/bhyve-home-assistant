@@ -1,6 +1,6 @@
 """Utility functions for the BHyve integration."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -25,16 +25,19 @@ def next_watering_time(status: dict[str, Any]) -> datetime | None:
 
     Orbit only refreshes next_start_time on the 5-minute poll, and does not
     always clear it, so hide it when (#430):
-    - a rain delay is active, since Orbit won't water through it;
+    - it is during a rain delay, since Orbit won't water through it;
     - it is Orbit's "nothing scheduled" sentinel;
     - it is in the past, e.g. the skipped run just after a rain delay ends.
     """
-    if rain_delay_active(status):
-        return None
-
     next_start = orbit_time_to_local_time(status.get("next_start_time"))
     if next_start is None or next_start.year >= _NEXT_WATERING_SENTINEL_YEAR:
         return None
+    if rain_delay_active(status):
+        delay_start = orbit_time_to_local_time(status.get("rain_delay_started_at"))
+        if delay_start is None:
+            return None
+        if next_start < delay_start + timedelta(hours=status["rain_delay"]):
+            return None
     if next_start <= dt.now():
         return None
     return next_start
