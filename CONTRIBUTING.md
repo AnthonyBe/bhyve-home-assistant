@@ -63,7 +63,7 @@ This is a fork of [sebr/bhyve-home-assistant](https://github.com/sebr/bhyve-home
 1. Set the version in `manifest.json`: `4.3.0`, or `4.3.0b1` for a beta, like Home Assistant's own. Rename `## Unreleased` (or the current beta's heading) in `CHANGELOG.md` to match, open a `release: X.Y.Z` pull request and merge it.
 2. Run the **Release** workflow on `main` from the Actions tab. To see the version and notes first, run it with **Only show the version and notes**.
 
-The workflow tags the newest commit on `main` with the version in `manifest.json`, and publishes that changelog section as the notes. It stops if the version is already tagged, doesn't match the changelog, or there are changes under `## Unreleased`. If a run fails, start a new one instead of running it again. Don't create tags or releases by hand: the Marketplace goes by the tag and its pre-release setting, and doesn't warn you if they are wrong.
+The workflow tags the newest commit on `main` with the version in `manifest.json`, and publishes that changelog section as the notes. It stops if the version is already published or tagged on other code, doesn't match the changelog, or there are changes under `## Unreleased`. If a run fails, start a new one instead of running it again. It also finishes a release that GitHub only tagged, as long as `main` hasn't changed. Don't create tags or releases by hand: the Marketplace goes by the tag and its pre-release setting, and doesn't warn you if they are wrong.
 
 A ruleset for all tags blocks updates and deletions, so a published version can't change.
 

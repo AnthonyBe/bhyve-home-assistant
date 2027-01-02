@@ -96,6 +96,9 @@ class BHyveDataUpdateCoordinator(DataUpdateCoordinator):
         self._resume_modes: dict[str, str] = {}
         # Device id -> the latest rain_delay event, kept until a poll catches up.
         self._rain_delay_events: dict[str, _RainDelayEvent] = {}
+        # How many smart programs Orbit has created and deleted for each device, and
+        # whether the last was created. Shows if an answer from the REST API is older
+        self.smart_program_events: dict[str, tuple[int, bool]] = {}
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch data from API (periodic polling)."""
@@ -501,6 +504,8 @@ class BHyveDataUpdateCoordinator(DataUpdateCoordinator):
         """
         if not device_id:
             return
+        count, _ = self.smart_program_events.get(device_id, (0, False))
+        self.smart_program_events[device_id] = (count + 1, program is not None)
         device_data = self.data.get("devices", {}).get(device_id, {})
         device = device_data.get("device", {})
         if program and "water_sense_mode" in device:

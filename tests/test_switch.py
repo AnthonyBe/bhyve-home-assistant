@@ -1309,8 +1309,8 @@ class TestBHyveSmartWateringSwitch:
                 "status": {"run_mode": "auto"},
                 "water_sense_mode": "off",
                 "zones": [
-                    {"station": 1, "smart_watering_enabled": False},
-                    {"station": 2, "smart_watering_enabled": False},
+                    {"station": 1, "smart_watering_enabled": True},
+                    {"station": 2, "smart_watering_enabled": True},
                 ],
             }
         )

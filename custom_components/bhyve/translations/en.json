@@ -216,6 +216,9 @@
     },
     "smart_watering_off": {
       "message": "{zone} does not use smart watering, so its soil moisture can't be set"
+    },
+    "smart_watering_off_in_app": {
+      "message": "Smart watering is off for {zone} in the B-hyve app, and can only be turned back on there. Leave the zone's page afterwards, so that the app saves it"
     }
   }
 }

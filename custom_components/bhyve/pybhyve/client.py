@@ -339,6 +339,18 @@ class BHyveClient:
                 return device
         return None
 
+    async def fetch_device(self, device_id: str) -> BHyveDevice | None:
+        """
+        Get a device's current settings.
+
+        Separate from the polled devices, which the next poll could otherwise
+        return again without fetching, or without the events since.
+        """
+        devices = await self._request(
+            "get", DEVICES_PATH, params={"t": str(time.time())}
+        )
+        return next((d for d in devices if d.get("id") == device_id), None)
+
     async def get_device_history(
         self, device_id: str, *, force_update: bool = False
     ) -> list[dict[str, Any]] | None:
